@@ -1,3 +1,5 @@
+<p align="center"><img src="AltMaster.png" alt="AltMaster" width="256"></p>
+
 # AltMaster
 
 A World of Warcraft **Forever** addon (client 1.60.x, `## Interface: 16001`) to keep track of all your characters in one window styled like the native game UI.

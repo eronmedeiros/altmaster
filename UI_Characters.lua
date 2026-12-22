@@ -4,7 +4,17 @@ local _, AM = ...
 local ICON_W = 24
 local ROW_H = AM.CHAR_ROW_HEIGHT -- two lines: name, then guild and rank
 
--- Legacy cell: Legacy level and the points waiting to be spent; click opens the Legacy window
+-- Points spent in each Legacy tree, "12/5/0" (Professions/Adventure/Progression)
+local function LegacyTreesText(legacy)
+	local parts = {}
+	for i = 1, 3 do
+		local tree = legacy.trees and legacy.trees[i]
+		parts[i] = tree and tree.total or 0
+	end
+	return table.concat(parts, "/")
+end
+
+-- Legacy cell: points spent per tree and the points waiting to be spent; click opens the Legacy window
 local function CreateLegacyCell(row)
 	local b = CreateFrame("Button", nil, row)
 	b:SetHeight(22)
@@ -21,9 +31,9 @@ local function CreateLegacyCell(row)
 	function b:SetChar(c)
 		self.char = c
 		local legacy = c.legacy
-		if not legacy then self.text:SetText("|cff808080?|r"); self.flag:Hide(); return end
+		if not legacy then self.text:SetText("|cff808080-|r"); self.flag:Hide(); return end
 		local shield = CreateAtlasMarkup("UI-Legacy-Points-icon-c60", 11, 15)
-		local text = shield .. " " .. (legacy.level or "?")
+		local text = shield .. " " .. LegacyTreesText(legacy)
 		local waiting = (legacy.available or 0) > 0
 		if waiting then
 			-- Points to spend: green "+N" and a green exclamation mark
@@ -172,9 +182,9 @@ local COLS = {
 		end,
 		create = CreateTalentCell,
 		layout = function(cell, width) cell:SetWidth(math.max(20, width - 6)) end },
-	-- Legacy: Legacy level and Legacy Points spent / available; click opens the Legacy window
-	{ key = "legacy", label = "Legacy", width = 70, minWidth = 44, justify = "CENTER", descFirst = true,
-		value = function(e) return e.char.legacy and (e.char.legacy.level or e.char.legacy.spent) or nil end,
+	-- Legacy: points spent per tree ("12/5/0") and points waiting to be spent; click opens the Legacy window
+	{ key = "legacy", label = "Legacy", width = 90, minWidth = 50, justify = "CENTER", descFirst = true,
+		value = function(e) return e.char.legacy and e.char.legacy.spent or nil end,
 		create = CreateLegacyCell,
 		layout = function(cell, width) cell:SetWidth(math.max(20, width - 6)) end },
 	-- Read-only: recorded by the character itself (transmog NPC)

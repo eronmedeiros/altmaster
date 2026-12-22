@@ -271,7 +271,7 @@ end
 
 function AM:CreateMainFrame()
 	if self.frame then return self.frame end
-	local f = AM.CreateWindow("AltMasterFrame", MIN_W, MIN_H, "AltMaster", "Interface\\Icons\\INV_Misc_GroupLooking")
+	local f = AM.CreateWindow("AltMasterFrame", MIN_W, MIN_H, "AltMaster", AM.ICON)
 	self.frame = f
 	f:SetDontSavePosition(true) -- AltMaster saves it, not the game's layout cache
 	self:ApplyMainLayout()

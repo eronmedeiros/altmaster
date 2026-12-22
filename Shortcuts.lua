@@ -10,7 +10,7 @@ AM.BINDING = "ALTMASTER_TOGGLE"
 BINDING_HEADER_ALTMASTER = "AltMaster"
 BINDING_NAME_ALTMASTER_TOGGLE = "Open or close AltMaster"
 
-local ICON = "Interface\\Icons\\INV_Misc_GroupLooking"
+local ICON = AM.ICON
 local BASE_SIZE = 31 -- drawn like a minimap button at this size, then scaled to the chosen size
 
 ---------------------------------------------------------------------------

@@ -38,7 +38,7 @@ function AM:CreateMinimapButton()
 
 	local icon = button:CreateTexture(nil, "ARTWORK")
 	icon:SetSize(17, 17)
-	icon:SetTexture("Interface\\Icons\\INV_Misc_GroupLooking")
+	icon:SetTexture(AM.ICON)
 	icon:SetPoint("TOPLEFT", 7, -6)
 	icon:SetTexCoord(0.05, 0.95, 0.05, 0.95)
 

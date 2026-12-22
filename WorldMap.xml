@@ -20,7 +20,7 @@
 				</Texture>
 			</Layer>
 			<Layer level="ARTWORK">
-				<Texture parentKey="Icon" file="Interface\Icons\INV_Misc_GroupLooking">
+				<Texture parentKey="Icon" file="Interface\AddOns\AltMaster\Media\Icon">
 					<Size x="20" y="20"/>
 					<Anchors>
 						<Anchor point="TOPLEFT" x="7" y="-6"/>

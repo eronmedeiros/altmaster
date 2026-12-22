@@ -5,7 +5,7 @@
 ## Author: Eron Medeiros
 ## X-License: MIT
 ## X-Website: https://github.com/eronmedeiros/altmaster
-## IconTexture: Interface\Icons\INV_Misc_GroupLooking
+## IconTexture: Interface\AddOns\AltMaster\Media\Icon
 ## SavedVariables: AltMasterDB
 ## OptionalDeps: Auctionator
 

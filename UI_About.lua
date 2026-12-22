@@ -52,7 +52,7 @@ local function Create(page)
 	local icon = top:CreateTexture(nil, "ARTWORK")
 	icon:SetSize(56, 56)
 	icon:SetPoint("LEFT")
-	icon:SetTexture("Interface\\Icons\\INV_Misc_GroupLooking")
+	icon:SetTexture(AM.ICON)
 	local mask = top:CreateMaskTexture()
 	mask:SetAllPoints(icon)
 	mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
@@ -118,5 +118,5 @@ local function Refresh(page)
 	page.sp:Layout()
 end
 
-AM:RegisterSidePage({ key = "about", label = "About AltMaster", icon = "Interface\\Icons\\INV_Misc_GroupLooking",
+AM:RegisterSidePage({ key = "about", label = "About AltMaster", icon = AM.ICON,
 	create = Create, refresh = Refresh })

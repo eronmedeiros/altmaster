@@ -3,6 +3,7 @@ local ADDON, AM = ...
 _G.AltMaster = AM
 
 AM.version = C_AddOns.GetAddOnMetadata(ADDON, "Version") -- single source: the .toc file
+AM.ICON = "Interface\\AddOns\\AltMaster\\Media\\Icon" -- addon logo (Media\Icon.tga)
 
 -- Rested XP rules (Classic):
 -- 8 hours in a rested area = 5% of a level; outside a rested area, 1/4 of that.
