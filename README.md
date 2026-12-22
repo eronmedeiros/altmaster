@@ -215,3 +215,7 @@ Copy the `AltMaster` folder into `World of Warcraft\_forever_\Interface\AddOns\`
 ## Development
 
 For development, the `AltMaster` folder can be linked into the game's AddOns folder instead of copied (on Windows: `mklink /J "<WoW>\_forever_\Interface\AddOns\AltMaster" "<repo>\AltMaster"`). Edit the files and run `/reload` in game.
+
+## License
+
+MIT. See [LICENSE](LICENSE). Copyright (c) 2026 Eron Medeiros.

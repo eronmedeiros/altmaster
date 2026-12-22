@@ -2,6 +2,9 @@
 ## Title: AltMaster
 ## Notes: Manage all your characters: experience and rested XP, professions, bags, bank, auctions and guild bank.
 ## Version: 1.0.0
+## Author: Eron Medeiros
+## X-License: MIT
+## X-Website: https://github.com/eronmedeiros/altmaster
 ## IconTexture: Interface\Icons\INV_Misc_GroupLooking
 ## SavedVariables: AltMasterDB
 ## OptionalDeps: Auctionator

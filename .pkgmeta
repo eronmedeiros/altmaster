@@ -1,0 +1,10 @@
+# CurseForge packager: builds AltMaster.zip when a tag (e.g. v1.0.0) is pushed
+package-as: AltMaster
+
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
+ignore:
+  - .gitignore
+  - .pkgmeta
