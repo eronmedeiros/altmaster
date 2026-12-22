@@ -15,10 +15,16 @@ local FRAME_W, FRAME_H = 631, 484
 local LEFT_W, RIGHT_W = 398, 233
 local SLOT_GAP = 6
 
--- Slot names as the game uses them (GetInventorySlotInfo); the ID comes from the game
+-- Slot names as the game uses them (C_PaperDollInfo.GetInventorySlotInfo); the ID comes from the game
 local LEFT_SLOTS = { "HeadSlot", "NeckSlot", "ShoulderSlot", "BackSlot", "ChestSlot", "ShirtSlot", "TabardSlot", "WristSlot" }
 local RIGHT_SLOTS = { "HandsSlot", "WaistSlot", "LegsSlot", "FeetSlot", "Finger0Slot", "Finger1Slot", "Trinket0Slot", "Trinket1Slot" }
 local BOTTOM_SLOTS = { "MainHandSlot", "SecondaryHandSlot", "RangedSlot" }
+-- Used when the game gives no ID for a slot name (C_PaperDollInfo.GetInventorySlotInfo may return nothing)
+local SLOT_ID = {
+	HeadSlot = 1, NeckSlot = 2, ShoulderSlot = 3, ShirtSlot = 4, ChestSlot = 5, WaistSlot = 6, LegsSlot = 7,
+	FeetSlot = 8, WristSlot = 9, HandsSlot = 10, Finger0Slot = 11, Finger1Slot = 12, Trinket0Slot = 13,
+	Trinket1Slot = 14, BackSlot = 15, MainHandSlot = 16, SecondaryHandSlot = 17, RangedSlot = 18, TabardSlot = 19,
+}
 
 -- How strongly the race art shows through (the game's PAPERDOLL_BACKGROUND_OVERLAY_ALPHA)
 local OVERLAY_ALPHA = { HUMAN = 1, DWARF = 0.93, NIGHTELF = 0.5, TROLL = 0.85, ORC = 0.75, SCOURGE = 0.2 }
@@ -28,6 +34,14 @@ local OVERLAY_ALPHA = { HUMAN = 1, DWARF = 0.93, NIGHTELF = 0.5, TROLL = 0.85, O
 local windows = {}
 
 local SetAtlasOr = AM.SetAtlasOr
+
+-- Slot ID and empty-slot texture. WoW Forever only has the C_PaperDollInfo version of
+-- GetInventorySlotInfo (the global one does not exist there).
+local function SlotInfo(slotName)
+	local ok, id, texture = pcall(C_PaperDollInfo.GetInventorySlotInfo, slotName)
+	if ok and id then return id, texture end
+	return SLOT_ID[slotName], nil
+end
 
 ---------------------------------------------------------------------------
 -- Gear slots
@@ -46,10 +60,11 @@ local function SlotClick(self)
 	if self.amLink and IsModifiedClick() then HandleModifiedItemClick(self.amLink) end
 end
 
+-- AltMaster's item button (Widgets.lua): WoW Forever has no "ItemButtonTemplate"
 local function CreateSlot(parent, slotName)
-	local b = CreateFrame("ItemButton", nil, parent, "ItemButtonTemplate")
+	local b = AM.CreateItemButton(parent, 37)
 	b.amSlotName = slotName
-	b.amSlotID, b.amEmptyTexture = GetInventorySlotInfo(slotName)
+	b.amSlotID, b.amEmptyTexture = SlotInfo(slotName)
 
 	-- The game's slot frame behind the button
 	b.BorderArt = parent:CreateTexture(nil, "BACKGROUND")
@@ -57,7 +72,6 @@ local function CreateSlot(parent, slotName)
 	if not SetAtlasOr(b.BorderArt, "UI-Character-Info-GearSlot", true) then b.BorderArt:Hide() end
 
 	b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-	b:SetScript("OnEnter", SlotTooltip)
 	b:SetScript("OnLeave", GameTooltip_Hide)
 	b:SetScript("OnClick", SlotClick)
 	return b
@@ -65,10 +79,14 @@ end
 
 local function FillSlot(b, item)
 	b.amLink = item and item.link or nil
-	local icon = item and (item.icon or (item.id and C_Item.GetItemIconByID(item.id)))
-	SetItemButtonTexture(b, icon or b.amEmptyTexture)
-	SetItemButtonQuality(b, item and item.q or nil, item and item.link or nil)
-	SetItemButtonCount(b, 0)
+	if item then
+		b:SetItem({ link = item.link, id = item.id, icon = item.icon, q = item.q })
+	else
+		b:SetItem({ icon = b.amEmptyTexture })
+		b.item = nil
+	end
+	-- After SetItem: the slot's own tooltip (also for empty slots)
+	b:SetScript("OnEnter", SlotTooltip)
 end
 
 ---------------------------------------------------------------------------
@@ -212,8 +230,7 @@ end
 local function CreateCharacterWindow()
 	-- AltMasterCharacterFrame, AltMasterCharacterFrame2...
 	local name = "AltMasterCharacterFrame" .. (#windows == 0 and "" or tostring(#windows + 1))
-	local f = AM.CreateChildWindow(name, FRAME_W, FRAME_H)
-	table.insert(windows, f)
+	local f = AM.CreateChildWindow(name, FRAME_W, FRAME_H, "character")
 
 	-- Left pane: background, top strip, model and gear
 	local left = CreateFrame("Frame", nil, f)
@@ -399,6 +416,8 @@ local function CreateCharacterWindow()
 	-- Side tabs and the list page they show (UI_CharacterTabs.lua)
 	AM.CreateCharacterTabs(f)
 
+	-- Only a fully built window is kept for reuse
+	table.insert(windows, f)
 	return f
 end
 

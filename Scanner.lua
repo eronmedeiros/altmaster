@@ -821,7 +821,7 @@ end
 
 -- Tab names, icons and which ones this character can view
 function AM:ScanGuildBankInfo()
-	if not self:ModuleEnabled("inventory") then return end
+	if not self:ModuleEnabled("guild") then return end
 	local g, c = CurrentGuild()
 	if not g or not self.guildBankOpen or not GetNumGuildBankTabs then return end
 	g.numTabs = GetNumGuildBankTabs() or 0
@@ -842,7 +842,7 @@ end
 
 -- Items of one tab (its data must already be loaded: see the query queue below)
 function AM:ScanGuildBankTab(tab)
-	if not self:ModuleEnabled("inventory") then return end
+	if not self:ModuleEnabled("guild") then return end
 	local g, c = CurrentGuild()
 	if not g or not self.guildBankOpen then return end
 	local name, icon, viewable = GetGuildBankTabInfo(tab)
@@ -894,7 +894,7 @@ local function NextGuildBankTab()
 end
 
 function AM:QueryGuildBank()
-	if not self:ModuleEnabled("inventory") then return end
+	if not self:ModuleEnabled("guild") then return end
 	if not GetNumGuildBankTabs or not QueryGuildBankTab then return end
 	self:ScanGuildBankInfo()
 	wipe(gbQueue); wipe(gbDone)

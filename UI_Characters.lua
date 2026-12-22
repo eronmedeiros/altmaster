@@ -4,6 +4,11 @@ local _, AM = ...
 local ICON_W = 24
 local ROW_H = AM.CHAR_ROW_HEIGHT -- two lines: name, then guild and rank
 
+-- Column shown only while its General module option is on (Options.lua)
+local function Option(key)
+	return function() return AltMasterDB.settings.characterColumns[key] ~= false end
+end
+
 -- Points spent in each Legacy tree, "12/5/0" (Professions/Adventure/Progression)
 local function LegacyTreesText(legacy)
 	local parts = {}
@@ -150,7 +155,7 @@ local COLS = {
 		layout = AM.LayoutNameCell },
 	{ key = "level", label = "Lvl", width = 34, minWidth = 28, justify = "CENTER", descFirst = true,
 		value = function(e) return e.char.level end },
-	{ key = "xp", label = "Experience", width = 115, minWidth = 50, descFirst = true,
+	{ key = "xp", label = "Experience", shown = Option("experience"), width = 115, minWidth = 50, descFirst = true,
 		value = function(e)
 			local c = e.char
 			if e.rest.maxLevel then return math.huge end
@@ -159,23 +164,21 @@ local COLS = {
 		end,
 		create = function(row) return AM.CreateXPBar(row, 100, 14) end,
 		layout = function(bar, width) bar:SetWidth(math.max(20, width - 10)) end },
-	{ key = "rested", label = "Rested", width = 80, justify = "CENTER", descFirst = true,
+	{ key = "rested", label = "Rested", shown = Option("experience"), width = 80, justify = "CENTER", descFirst = true,
 		value = function(e) return (e.rest.maxLevel or e.rest.noData) and nil or e.rest.levelPct end },
-	{ key = "fullIn", label = "Full in", width = 85, justify = "CENTER", value = RestTime },
-	{ key = "zone", label = "Location", width = 105, value = function(e) return e.char.zone end },
-	{ key = "gold", label = "Gold", width = 120, justify = "RIGHT", descFirst = true,
+	{ key = "fullIn", label = "Full in", shown = Option("experience"), width = 85, justify = "CENTER", value = RestTime },
+	{ key = "zone", label = "Location", shown = Option("location"), width = 105, value = function(e) return e.char.zone end },
+	{ key = "gold", label = "Gold", shown = Option("gold"), width = 120, justify = "RIGHT", descFirst = true,
 		value = function(e) return e.char.money or 0 end },
-	{ key = "lastSeen", label = "Last login", width = 90, justify = "RIGHT", descFirst = true,
-		value = function(e) return AM:IsCurrent(e.char) and math.huge or (e.char.lastSeen or 0) end },
 	-- Mail: dot colored by the letter that expires first, and the letter count
-	{ key = "mail", label = "Mail", width = 62, minWidth = 40, justify = "CENTER",
+	{ key = "mail", label = "Mail", shown = Option("mail"), width = 62, minWidth = 40, justify = "CENTER",
 		value = function(e)
 			local c = e.char
 			if not c.mailScanned or (c.mailLetters or 0) == 0 or not c.mailExpires then return nil end
 			return c.mailExpires
 		end },
 	-- Talents: icon of the tree with the most points, and the points per tree
-	{ key = "talents", label = "Talents", width = 90, minWidth = 50, descFirst = true,
+	{ key = "talents", label = "Talents", shown = Option("talents"), width = 90, minWidth = 50, descFirst = true,
 		value = function(e)
 			local _, best = AM.TalentSummary(e.char)
 			return best and best.name or nil
@@ -183,18 +186,20 @@ local COLS = {
 		create = CreateTalentCell,
 		layout = function(cell, width) cell:SetWidth(math.max(20, width - 6)) end },
 	-- Legacy: points spent per tree ("12/5/0") and points waiting to be spent; click opens the Legacy window
-	{ key = "legacy", label = "Legacy", width = 90, minWidth = 50, justify = "CENTER", descFirst = true,
+	{ key = "legacy", label = "Legacy", shown = Option("legacy"), width = 90, minWidth = 50, justify = "CENTER", descFirst = true,
 		value = function(e) return e.char.legacy and e.char.legacy.spent or nil end,
 		create = CreateLegacyCell,
 		layout = function(cell, width) cell:SetWidth(math.max(20, width - 6)) end },
 	-- Read-only: recorded by the character itself (transmog NPC)
-	{ key = "transmog", label = "Transmog", width = 62, minWidth = 40, justify = "CENTER", descFirst = true,
+	{ key = "transmog", label = "Transmog", shown = Option("transmog"), width = 62, minWidth = 40, justify = "CENTER", descFirst = true,
 		value = function(e)
 			if e.char.transmogEnabled == nil then return nil end
 			return e.char.transmogEnabled and 1 or 0
 		end,
 		create = CreateReadOnlyCheck,
 		layout = function(cell, width) cell:SetWidth(math.max(20, width - 6)) end },
+	{ key = "lastSeen", label = "Last login", shown = Option("lastSeen"), width = 90, justify = "RIGHT", descFirst = true,
+		value = function(e) return AM:IsCurrent(e.char) and math.huge or (e.char.lastSeen or 0) end },
 }
 
 -- Equal values: closest to fully rested first, then level, then name
@@ -283,7 +288,7 @@ local function InitRow(row)
 				AM.inventorySelected = self.char.guid
 				AM:ShowPanel("inventory")
 			else
-				AM.Print("The Inventory & Guild Bank module is turned off.")
+				AM.Print("The Inventory module is turned off.")
 			end
 		elseif IsShiftKeyDown() then
 			AM:ConfirmDelete(self.char)

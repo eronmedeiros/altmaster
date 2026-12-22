@@ -446,8 +446,12 @@ local function Create(panel)
 	left:SetPoint("TOPLEFT", 0, 0)
 	left:SetPoint("BOTTOMLEFT", 0, 0)
 	left:SetWidth(LEFT_W)
+	local sort = AM.CreateCharSortDropdown(left, "inventoryCharSort", { "name", "level", "free" },
+		function() AM:RefreshUI("inventory") end)
+	sort:SetPoint("TOPLEFT", 0, 0)
+	sort:SetPoint("TOPRIGHT", -14, 0)
 	panel.charList = AM.CreateScrollList(left, 32, CharInitRow, CharFillRow)
-	panel.charList:SetPoint("TOPLEFT", 0, 0)
+	panel.charList:SetPoint("TOPLEFT", 0, -30)
 	panel.charList:SetPoint("BOTTOMRIGHT", -14, 0)
 
 	local divider = panel:CreateTexture(nil, "ARTWORK")
@@ -552,11 +556,7 @@ end
 
 local function Refresh(panel)
 	-- Character list
-	local chars = AM:IterateChars()
-	table.sort(chars, function(a, b)
-		if (a.level or 0) ~= (b.level or 0) then return (a.level or 0) > (b.level or 0) end
-		return (a.name or "") < (b.name or "")
-	end)
+	local chars = AM.SortChars(AM:IterateChars(), AltMasterDB.settings.inventoryCharSort)
 	if not AM.inventorySelected or not AltMasterDB.chars[AM.inventorySelected] then
 		AM.inventorySelected = AM.playerGUID
 	end
@@ -591,7 +591,7 @@ local function Refresh(panel)
 	if not c then panel.grid:SetList({}); return end
 
 	local width = panel.grid:GetWidth()
-	local perRow = AM.ItemsPerRow(width, ITEM_SIZE, ITEM_GAP)
+	local perRow = AM.ItemsPerRow(width, ITEM_SIZE, ITEM_GAP, "itemColumns")
 	local useSections = AltMasterDB.settings.inventorySections
 	panel.sectionsCheck:SetChecked(useSections)
 	local rows, itemCount, count = {}, 0, 0

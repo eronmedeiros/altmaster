@@ -135,12 +135,13 @@ local function CreateKeybindRow(item)
 		button:SetPropagateKeyboardInput(false)
 		button:SetScript("OnKeyDown", function(_, key)
 			if MODIFIER_KEYS[key] then return end
+			Stop()
 			if key ~= "ESCAPE" then
 				local combo = (IsAltKeyDown() and "ALT-" or "") .. (IsControlKeyDown() and "CTRL-" or "")
 					.. (IsShiftKeyDown() and "SHIFT-" or "") .. key
-				AM.SetBindingKey(combo)
+				-- A key used by another action asks first (Shortcuts.lua)
+				AM.RequestBindingKey(combo, function() row:Update() end)
 			end
-			Stop()
 		end)
 	end)
 	button:SetScript("OnHide", function() if listening then Stop() end end)

@@ -312,7 +312,7 @@ function AM:ScanStats()
 end
 
 ---------------------------------------------------------------------------
--- Equipment Manager sets (Inventory & Guild Bank module, with the equipment)
+-- Equipment Manager sets (Inventory module, with the equipment)
 ---------------------------------------------------------------------------
 function AM:ScanEquipmentSets()
 	if not (AM.playerGUID and AM:GetChar() and AM:ModuleEnabled("inventory")) then return end

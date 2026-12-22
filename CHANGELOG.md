@@ -10,6 +10,6 @@ First public release.
 - **Inventory**: bags, bank, mail, auctions and equipped items of every character, with search across all alts.
 - **Guild Bank**: every tab, as last seen by any character of the guild.
 - **Character Info, Talents and Legacy windows** for any character.
-- **Tooltips**: item counts per character and recipe status per character.
+- **Tooltips**: who owns an item (the top owner and "+N"; hold Shift for the full list) and recipe status per character.
 - **World map**: the other characters' faces where each one was last seen.
-- Options in the game's Options window and in the Settings side tab; each module can be turned off.
+- Options in the game's Options window and in the Settings side tab: each module (General, Professions, Inventory, Guild Bank) can be turned off, each Characters tab column can be hidden, and each window has its own scale.

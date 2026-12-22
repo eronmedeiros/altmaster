@@ -148,16 +148,43 @@ function AM.SetBindingKey(key)
 	local k1, k2 = GetBindingKey(AM.BINDING)
 	if k1 then SetBinding(k1) end
 	if k2 then SetBinding(k2) end
-	if key then
-		local previous = GetBindingAction(key)
-		if previous and previous ~= "" and previous ~= AM.BINDING then
-			local name = _G["BINDING_NAME_" .. previous] or previous
-			AM.Print(string.format("%s was bound to \"%s\"; it now opens AltMaster.", GetBindingText(key), name))
-		end
-		SetBinding(key, AM.BINDING)
-	end
+	if key then SetBinding(key, AM.BINDING) end
 	SaveBindings(GetCurrentBindingSet())
 	return true
+end
+
+-- Readable name of a binding action: "Toggle Backpack", "Spell: Fireball", "Macro: Mount"...
+local function ActionName(action)
+	local name = _G["BINDING_NAME_" .. action]
+	if name then return name end
+	local kind, rest = action:match("^(%u+) (.+)$")
+	if kind == "SPELL" then return "Spell: " .. rest end
+	if kind == "MACRO" then return "Macro: " .. rest end
+	if kind == "ITEM" then return "Item: " .. rest end
+	return action
+end
+
+StaticPopupDialogs["ALTMASTER_REBIND"] = {
+	text = "%s is already used for \"%s\".\n\nUse it to open AltMaster instead?\nThat action will no longer have this key.",
+	button1 = YES,
+	button2 = NO,
+	OnAccept = function(_, data)
+		if AM.SetBindingKey(data.key) and data.onDone then data.onDone() end
+	end,
+	timeout = 0,
+	whileDead = true,
+	hideOnEscape = true,
+}
+
+-- Binds "key" to opening AltMaster from the Settings tab. A key that already does something
+-- else is only taken after the player confirms. onDone runs once the key is bound.
+function AM.RequestBindingKey(key, onDone)
+	local action = GetBindingAction(key)
+	if action and action ~= "" and action ~= AM.BINDING then
+		StaticPopup_Show("ALTMASTER_REBIND", GetBindingText(key), ActionName(action), { key = key, onDone = onDone })
+		return
+	end
+	if AM.SetBindingKey(key) and onDone then onDone() end
 end
 
 -- Index of AltMaster's binding in the game's list (for the game's Options window)

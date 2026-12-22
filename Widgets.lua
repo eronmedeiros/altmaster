@@ -29,8 +29,10 @@ end
 AM.windows = {}
 
 -- Movable window shared by every AltMaster window: shown above the action bars (HIGH strata),
--- kept on screen, dragged by its title area, scaled by the "Window scale" option.
-local function SetupWindow(f, width, height)
+-- kept on screen, dragged by its title area, scaled by its own "... window scale" option
+-- (AltMasterDB.settings.scales[scaleKey]).
+local function SetupWindow(f, width, height, scaleKey)
+	f.amScaleKey = scaleKey
 	f:SetSize(width, height)
 	f:SetToplevel(true)
 	f:SetFrameStrata("HIGH") -- above action bars, unit frames and the Personal Resource Display
@@ -40,15 +42,21 @@ local function SetupWindow(f, width, height)
 	f:RegisterForDrag("LeftButton")
 	f:SetScript("OnDragStart", f.StartMoving)
 	f:SetScript("OnDragStop", f.StopMovingOrSizing)
-	f:SetScale(AltMasterDB and AltMasterDB.settings.scale or 1)
+	f:SetScale(AM.WindowScale(scaleKey))
 	f:Hide()
 	table.insert(AM.windows, f)
+end
+
+-- Scale of one kind of window: main, profession, character, talents or legacy
+function AM.WindowScale(scaleKey)
+	local scales = AltMasterDB and AltMasterDB.settings.scales
+	return scales and scales[scaleKey] or 1
 end
 
 -- Main window: portrait frame, title, close button and "Inset"
 function AM.CreateWindow(name, width, height, title, icon)
 	local f = CreateFrame("Frame", name, UIParent, "ButtonFrameTemplate")
-	SetupWindow(f, width, height)
+	SetupWindow(f, width, height, "main")
 	f:SetPoint("CENTER")
 	ButtonFrameTemplate_HideButtonBar(f)
 	f:SetTitle(title)
@@ -62,9 +70,10 @@ end
 
 -- Window opened on top of the main one (profession, Character Info, Talents, Legacy):
 -- a portrait frame that comes to the front when shown; ESC closes it before the main window.
-function AM.CreateChildWindow(name, width, height)
+-- scaleKey: which "window scale" option sizes it.
+function AM.CreateChildWindow(name, width, height, scaleKey)
 	local f = CreateFrame("Frame", name, UIParent, "PortraitFrameTemplate")
-	SetupWindow(f, width, height)
+	SetupWindow(f, width, height, scaleKey)
 	f:SetPoint("CENTER", 0, 20)
 	AM.StackEscape(f)
 	f:HookScript("OnShow", function(self) self:Raise() end)
@@ -183,7 +192,8 @@ end
 --       value = function(entry) end,  -- sort value (number or string); nil sorts last
 --       descFirst = true,             -- first click sorts high to low
 --       create = function(row) return region end,     -- custom cell (default: text)
---       layout = function(region, width) end },       -- custom cell width handling
+--       layout = function(region, width) end,         -- custom cell width handling
+--       shown = function() return bool end },         -- column hidden while it returns false
 --   },
 --   defaultSort = { key =, desc = },
 --   tieBreak = function(a, b) end,   -- order of entries with equal values
@@ -200,6 +210,22 @@ function AM.CreateTable(parent, def)
 	local cols = def.columns
 	local xOffset = def.xOffset or 0
 	local header -- created below; used by the width functions
+
+	-- The columns shown (col.shown), in order; isShown[key] for quick checks
+	local visible, isShown = {}, {}
+	local function UpdateVisible()
+		local changed = false
+		local list = {}
+		for _, col in ipairs(cols) do
+			local shown = not col.shown or col.shown() and true or false
+			if shown then table.insert(list, col) end
+			if isShown[col.key] ~= shown then changed = true end
+			isShown[col.key] = shown
+		end
+		visible = list
+		return changed
+	end
+	UpdateVisible()
 
 	local function Saved()
 		local all = AltMasterDB.settings.columns
@@ -219,14 +245,14 @@ function AM.CreateTable(parent, def)
 	-- Computes the width shown for each column (t.eff) and the scale used (t.scale)
 	local function ComputeWidths()
 		local total = 0
-		for _, col in ipairs(cols) do total = total + Preferred(col) end
+		for _, col in ipairs(visible) do total = total + Preferred(col) end
 		local available = (header:GetWidth() or 0) - xOffset
 		t.scale = (available > 0 and total > 0) and (available / total) or 1
 		t.eff = {}
 		local used = 0
-		for i, col in ipairs(cols) do
+		for i, col in ipairs(visible) do
 			local w
-			if i == #cols and available > 0 then
+			if i == #visible and available > 0 then
 				w = available - used -- the last column takes what is left after rounding
 			else
 				w = math.floor(Preferred(col) * t.scale + 0.5)
@@ -251,6 +277,9 @@ function AM.CreateTable(parent, def)
 	local function LayoutRow(row)
 		local x = xOffset
 		for _, col in ipairs(cols) do
+			row.cells[col.key]:SetShown(isShown[col.key])
+		end
+		for _, col in ipairs(visible) do
 			local w = t:Width(col)
 			local region = row.cells[col.key]
 			region:ClearAllPoints()
@@ -347,7 +376,7 @@ function AM.CreateTable(parent, def)
 		-- Dragging moves the border between this column and the next one: one grows, the
 		-- other shrinks, so the columns still fill the table
 		grip:SetScript("OnMouseDown", function(self)
-			local next = cols[self.index + 1]
+			local next = visible[self.index + 1]
 			if not next then return end
 			self.dragging = true
 			self.startX = GetCursorPosition() / self:GetEffectiveScale()
@@ -375,11 +404,8 @@ function AM.CreateTable(parent, def)
 			end
 			t:Refresh() -- cells that draw by width (bars) are redrawn
 		end)
-		grip.index = #header.buttons + 1
 		header.buttons[#header.buttons + 1] = b
-		-- The last column's right edge is the table's edge: nothing to drag there
-		if grip.index == #cols then grip:Hide() end
-		b.grip = grip
+		b.grip = grip -- its index among the visible columns is set by Relayout
 		header.buttons[col.key] = b
 	end
 
@@ -403,11 +429,15 @@ function AM.CreateTable(parent, def)
 		self.version = self.version + 1
 		ComputeWidths()
 		local x = xOffset
-		for _, col in ipairs(cols) do
+		for _, col in ipairs(cols) do header.buttons[col.key]:SetShown(isShown[col.key]) end
+		for i, col in ipairs(visible) do
 			local b, w = header.buttons[col.key], self:Width(col)
 			b:ClearAllPoints()
 			b:SetPoint("LEFT", header, "LEFT", x, 0)
 			b:SetWidth(w)
+			b.grip.index = i
+			-- The last column's right edge is the table's edge: nothing to drag there
+			b.grip:SetShown(i < #visible)
 			x = x + w
 		end
 		if self.list.ForEachFrame then
@@ -436,11 +466,14 @@ function AM.CreateTable(parent, def)
 	-- Sorts the entries and shows them
 	function t:SetData(list)
 		self.data = list or {}
+		-- A column turned on or off (options): lay the table out again
+		if UpdateVisible() then self:Relayout() end
 		local key, desc = self:SortState()
 		local sortCol
 		for _, col in ipairs(cols) do
 			local b = header.buttons[col.key]
-			local active = col.key == key and col.value ~= nil
+			-- A hidden column does not sort: the table falls back on tieBreak
+			local active = col.key == key and col.value ~= nil and isShown[col.key]
 			b.arrow:SetShown(active)
 			if active then
 				sortCol = col
@@ -770,11 +803,11 @@ end
 
 ---------------------------------------------------------------------------
 -- Items per row of the Inventory and Guild Bank grids: as many as fit in the width, but
--- no more than the "Item columns" option (0 = no limit)
+-- no more than the tab's "Item columns" option, AltMasterDB.settings[settingKey] (0 = no limit)
 ---------------------------------------------------------------------------
-function AM.ItemsPerRow(width, itemSize, gap)
+function AM.ItemsPerRow(width, itemSize, gap, settingKey)
 	local fit = math.max(1, math.floor((((width and width > 0) and width or 580) - 4 + gap) / (itemSize + gap)))
-	local limit = math.floor((AltMasterDB and AltMasterDB.settings.itemColumns or 0) + 0.5)
+	local limit = math.floor((AltMasterDB and AltMasterDB.settings[settingKey] or 0) + 0.5)
 	if limit > 0 then return math.min(fit, limit) end
 	return fit
 end
@@ -814,4 +847,46 @@ end
 function AM.TotalText(count, stacks, suffix)
 	return string.format("Total: |cffffffff%s|r %s in |cffffffff%d|r %s%s", AM.FormatNumber(count),
 		count == 1 and "item" or "items", stacks, stacks == 1 and "stack" or "stacks", suffix or "")
+end
+
+---------------------------------------------------------------------------
+-- Character list order (Inventory and Guild Bank tabs)
+---------------------------------------------------------------------------
+local CHAR_SORTS = {
+	name = { label = "Sort by name", less = function(a, b) return false end },
+	level = { label = "Sort by level", less = function(a, b)
+		if (a.level or 0) ~= (b.level or 0) then return (a.level or 0) > (b.level or 0) end
+	end },
+	-- Most free bag slots first; characters whose bags are not recorded yet last
+	free = { label = "Sort by free bag space", less = function(a, b)
+		local fa, fb = a.bagFree or -1, b.bagFree or -1
+		if fa ~= fb then return fa > fb end
+	end },
+}
+
+-- Sorts the characters in place by the mode ("name", "level" or "free"), then by name
+function AM.SortChars(chars, mode)
+	local sort = CHAR_SORTS[mode] or CHAR_SORTS.name
+	table.sort(chars, function(a, b)
+		local result = sort.less(a, b)
+		if result ~= nil then return result end
+		return (a.name or "") < (b.name or "")
+	end)
+	return chars
+end
+
+-- Dropdown that picks the list order; the choice is saved in AltMasterDB.settings[settingKey]
+function AM.CreateCharSortDropdown(parent, settingKey, modes, onChange)
+	local dropdown = CreateFrame("DropdownButton", nil, parent, "WowStyle1DropdownTemplate")
+	dropdown:SetupMenu(function(_, root)
+		for _, mode in ipairs(modes) do
+			root:CreateRadio(CHAR_SORTS[mode].label,
+				function() return AltMasterDB.settings[settingKey] == mode end,
+				function()
+					AltMasterDB.settings[settingKey] = mode
+					onChange()
+				end)
+		end
+	end)
+	return dropdown
 end

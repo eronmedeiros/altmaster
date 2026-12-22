@@ -5,6 +5,7 @@
 ## Author: Eron Medeiros
 ## X-License: MIT
 ## X-Website: https://github.com/eronmedeiros/altmaster
+## X-Curse-Project-ID: 1893293
 ## IconTexture: Interface\AddOns\AltMaster\Media\Icon
 ## SavedVariables: AltMasterDB
 ## OptionalDeps: Auctionator

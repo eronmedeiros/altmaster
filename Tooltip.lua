@@ -165,11 +165,13 @@ local function AddRecipeInfo(tooltip, itemID, itemName, lines)
 	return true
 end
 
-local function AddOwners(tooltip, itemID, hasHeader)
-	local owners = AM:GetItemOwners(itemID) or {}
+-- showChars: count on each character (Inventory module); showGuilds: count in each guild bank
+-- (Guild Bank module)
+local function AddOwners(tooltip, itemID, hasHeader, showChars, showGuilds)
+	local owners = showChars and AM:GetItemOwners(itemID) or {}
 	local rows, total = {}, 0
 	-- Guild banks
-	for _, e in pairs(AM:GetGuildItemCounts(itemID) or {}) do
+	for _, e in pairs(showGuilds and AM:GetGuildItemCounts(itemID) or {}) do
 		if e.n > 0 then
 			total = total + e.n
 			table.insert(rows, { name = "|cff40c040<" .. (e.guild.name or "?") .. ">|r", n = e.n, detail = "Guild bank" })
@@ -195,19 +197,30 @@ local function AddOwners(tooltip, itemID, hasHeader)
 	if not hasHeader then
 		tooltip:AddLine("|cff33ff99AltMaster|r")
 	end
-	for _, r in ipairs(rows) do
-		tooltip:AddDoubleLine(r.name, "|cffffffff" .. r.n .. "|r |cff999999(" .. r.detail .. ")|r")
+	-- Short list: only the owner with the most, and how many others own it. Holding Shift shows them all.
+	local expanded = IsShiftKeyDown()
+	tooltip.amOwnersCollapsible = #rows > 1
+	for i, r in ipairs(rows) do
+		if expanded or i == 1 then
+			local name = r.name
+			if not expanded and #rows > 1 then name = name .. " |cff999999+" .. (#rows - 1) .. "|r" end
+			tooltip:AddDoubleLine(name, "|cffffffff" .. r.n .. "|r |cff999999(" .. r.detail .. ")|r")
+		end
 	end
 	if #rows > 1 then
 		tooltip:AddDoubleLine("Total", "|cffffffff" .. total .. "|r", 0.2, 1, 0.6)
+		if not expanded then tooltip:AddLine("Hold Shift to see every owner", 0.5, 0.5, 0.5) end
 	end
 end
 
 local function Decorate(tooltip, itemID, itemName, lines)
 	if not itemID or not AltMasterDB then return end
+	tooltip.amOwnersCollapsible = nil
 	local settings = AltMasterDB.settings
 	local hasHeader = settings.tooltipRecipes and AM:ModuleEnabled("professions") and AddRecipeInfo(tooltip, itemID, itemName, lines)
-	if settings.tooltipOwners and AM:ModuleEnabled("inventory") then AddOwners(tooltip, itemID, hasHeader) end
+	local showChars = settings.tooltipOwners and AM:ModuleEnabled("inventory")
+	local showGuilds = settings.tooltipGuild and AM:ModuleEnabled("guild")
+	if showChars or showGuilds then AddOwners(tooltip, itemID, hasHeader, showChars, showGuilds) end
 	tooltip:Show() -- resize to fit the new lines
 end
 
@@ -222,4 +235,15 @@ TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tool
 		if line.leftText then table.insert(lines, line.leftText) end
 	end
 	Decorate(tooltip, data.id, lines[1], lines)
+end)
+
+-- Pressing or releasing Shift over an item rebuilds its tooltip: the short owner list
+-- becomes the full one, and back
+AM:On("MODIFIER_STATE_CHANGED", function(_, key)
+	if key ~= "LSHIFT" and key ~= "RSHIFT" then return end
+	for _, tooltip in ipairs({ GameTooltip, ItemRefTooltip }) do
+		if tooltip and tooltip:IsShown() and tooltip.amOwnersCollapsible and tooltip.RefreshData then
+			tooltip:RefreshData()
+		end
+	end
 end)

@@ -705,7 +705,7 @@ end
 ---------------------------------------------------------------------------
 local function CreateProfessionWindow()
 	C_AddOns.LoadAddOn("Blizzard_ProfessionsTemplates")
-	local f = AM.CreateChildWindow("AltMasterProfessionFrame", 782, 594)
+	local f = AM.CreateChildWindow("AltMasterProfessionFrame", 782, 594, "profession")
 	frame = f
 
 	f.Background = f:CreateTexture(nil, "BACKGROUND", nil, -3)

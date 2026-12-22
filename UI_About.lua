@@ -17,11 +17,14 @@ local MODULES = {
 		"Reagents from Other Characters: how many of each reagent all your characters own.",
 		"Recipe tooltips: which characters know a recipe or can learn it.",
 	} },
-	{ key = "inventory", title = "Inventory & Guild Bank", tab = "Inventory and Guild Bank tabs", lines = {
+	{ key = "inventory", title = "Inventory", tab = "Inventory tab", lines = {
 		"Bags, bank, mail, auctions and equipped items of every character, with search.",
-		"Guild banks, tab by tab, as last seen by any character of the guild.",
 		"Character Info window with the saved equipment and 3D model.",
 		"Item tooltips: how many of the item each character owns, and where.",
+	} },
+	{ key = "guild", title = "Guild Bank", tab = "Guild Bank tab", lines = {
+		"Guild banks, tab by tab, as last seen by any character of the guild.",
+		"Item tooltips: how many of the item each guild bank holds.",
 	} },
 }
 

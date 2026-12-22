@@ -7,10 +7,9 @@ local _, AM = ...
 
 local category
 
--- Scale of every AltMaster window (AM.windows: the main window and the windows opened from it)
+-- Scale of every AltMaster window (AM.windows), each from its own option
 function AM:ApplyScale()
-	local scale = AltMasterDB.settings.scale or 1
-	for _, f in ipairs(AM.windows) do f:SetScale(scale) end
+	for _, f in ipairs(AM.windows) do f:SetScale(AM.WindowScale(f.amScaleKey)) end
 	AM:ApplyMainLayout()
 end
 
@@ -39,6 +38,30 @@ local function Minimap_() return AltMasterDB.settings.minimap end
 local function Float() return AltMasterDB.settings.floatButton end
 local function UpdateFloat() if AM.UpdateFloatingButton then AM:UpdateFloatingButton() end end
 
+local function Scales() return AltMasterDB.settings.scales end
+local function CharColumns() return AltMasterDB.settings.characterColumns end
+
+-- Shows or hides information in the Characters tab (General module)
+local function ColumnOption(key, label, what)
+	return { kind = "checkbox", tbl = CharColumns, key = key, variable = "AltMaster_column_" .. key, default = true,
+		dependsOn = "general", label = label,
+		tooltip = "Shows " .. what .. " in the Characters tab.",
+		onChange = function() AM:RefreshUI("characters") end }
+end
+
+-- Size of one kind of window, picked from a list: a slider resized the window under the mouse
+-- while it was being dragged
+local SCALE_CHOICES = {}
+for n = 14, 30 do -- 70% to 150%, in steps of 5%
+	table.insert(SCALE_CHOICES, { value = n / 20, label = string.format("%d%%", n * 5) .. (n == 20 and " (default)" or "") })
+end
+local function ScaleOption(key, label, what)
+	return { kind = "dropdown", tbl = Scales, key = key, variable = "AltMaster_scale_" .. key, default = 1, label = label,
+		choices = function() return SCALE_CHOICES end,
+		tooltip = "Size of " .. what .. ".",
+		onChange = function() AM:ApplyScale() end }
+end
+
 local OFF_NOTE = "\n\nWhen it is off, nothing is recorded and its tabs are hidden. What was recorded before is kept."
 
 local function ModuleChanged(key)
@@ -47,16 +70,14 @@ end
 
 AM.OPTION_SECTIONS = {
 	{ title = "Window", items = {
-		{ kind = "checkbox", tbl = Minimap_, key = "hide", default = false, label = "Hide minimap button",
-			tooltip = "Hides AltMaster's minimap button. You can still open AltMaster with /am.",
-			onChange = function() if AM.UpdateMinimapButton then AM:UpdateMinimapButton() end end },
 		{ kind = "checkbox", tbl = Settings_, key = "lockWindow", default = false, label = "Lock AltMaster window",
 			tooltip = "Keeps the AltMaster window where it is: it cannot be moved or resized. Turn it off to move the window (drag its title) or resize it (drag its bottom right corner).",
 			onChange = function() if AM.ApplyWindowLock then AM:ApplyWindowLock() end end },
-		{ kind = "slider", tbl = Settings_, key = "scale", default = 1, min = 0.7, max = 1.3, step = 0.05, label = "Window scale",
-			format = function(value) return string.format("%d%%", math.floor(value * 100 + 0.5)) end,
-			tooltip = "Size of AltMaster's windows: the main window, the profession window and the Character Info window.",
-			onChange = function() AM:ApplyScale() end },
+		ScaleOption("main", "Main window scale", "the AltMaster window"),
+		ScaleOption("profession", "Profession window scale", "the profession window of your characters"),
+		ScaleOption("character", "Character Info window scale", "the Character Info windows"),
+		ScaleOption("talents", "Talents window scale", "the Talents window"),
+		ScaleOption("legacy", "Legacy window scale", "the Legacy window"),
 		{ kind = "dropdown", tbl = Settings_, key = "startTab", default = "characters", label = "Opening tab",
 			choices = function()
 				local list = {}
@@ -67,10 +88,13 @@ AM.OPTION_SECTIONS = {
 		{ kind = "button", text = "Open AltMaster", inWindow = false, func = function() AM:Open() end,
 			tooltip = "Opens the AltMaster window." },
 		{ kind = "button", text = "Reset window size and position", func = function() AM:ResetWindowSize() end,
-			tooltip = "Puts the AltMaster window back at its default size (70% of the screen) and position (top left, where the game opens its own windows, like the Character window)." },
+			tooltip = "Puts every AltMaster window back at its default scale (100%). The AltMaster window also gets back its default size (70% of the screen) and position (top left, where the game opens its own windows, like the Character window); the other windows go back to the center of the screen." },
 	} },
 
 	{ title = "Shortcuts", items = {
+		{ kind = "checkbox", tbl = Minimap_, key = "hide", default = false, label = "Hide minimap button",
+			tooltip = "Hides AltMaster's minimap button. You can still open AltMaster with /am.",
+			onChange = function() if AM.UpdateMinimapButton then AM:UpdateMinimapButton() end end },
 		{ kind = "checkbox", id = "floatShow", tbl = Float, key = "show", variable = "AltMaster_floatShow", default = false,
 			label = "Show AltMaster button",
 			tooltip = "A round AltMaster button you can place anywhere on the screen: drag it to move it. Click it to open or close AltMaster, right-click it for the settings.",
@@ -97,6 +121,14 @@ AM.OPTION_SECTIONS = {
 		{ kind = "checkbox", tbl = Modules, key = "general", module = "general", default = true, label = "Enable General module",
 			tooltip = "Characters tab: XP and rested XP, gold, location, talents, Legacy and transmog, plus the characters' faces on the world map." .. OFF_NOTE,
 			onChange = ModuleChanged("general") },
+		ColumnOption("experience", "Show experience", "the Experience, Rested and Full in columns (XP bar, rested XP and the time until fully rested)"),
+		ColumnOption("location", "Show location", "the Location column"),
+		ColumnOption("gold", "Show gold", "the Gold column"),
+		ColumnOption("mail", "Show mail", "the Mail column (letters waiting and when the first one expires)"),
+		ColumnOption("talents", "Show talents", "the Talents column (points per talent tree)"),
+		ColumnOption("legacy", "Show Legacy points", "the Legacy column (Legacy points per tree, and points waiting to be spent)"),
+		ColumnOption("transmog", "Show transmog", "the Transmog column"),
+		ColumnOption("lastSeen", "Show last login", "the Last login column"),
 	} },
 
 	{ title = "Professions module", items = {
@@ -108,7 +140,7 @@ AM.OPTION_SECTIONS = {
 			tooltip = "Recipe tooltips list each character with the matching profession and whether it knows the recipe or can learn it." },
 		{ kind = "checkbox", tbl = Settings_, key = "nativeOtherReagents", default = true, dependsOn = "professions",
 			label = "Reagents from Other Characters in the game's window",
-			tooltip = "Adds the \"Reagents from Other Characters\" list to the game's own profession window. Also needs the Inventory & Guild Bank module, which records the items.",
+			tooltip = "Adds the \"Reagents from Other Characters\" list to the game's own profession window. Also needs the Inventory module, which records the items.",
 			onChange = function() AM:RefreshReagentSections() end },
 		{ kind = "checkbox", tbl = Settings_, key = "reagentsIncludeMail", default = true, dependsOn = "professions",
 			label = "Count mail in Reagents from Other Characters",
@@ -116,9 +148,9 @@ AM.OPTION_SECTIONS = {
 			onChange = function() AM:RefreshReagentSections() end },
 	} },
 
-	{ title = "Inventory & Guild Bank module", items = {
-		{ kind = "checkbox", tbl = Modules, key = "inventory", module = "inventory", default = true, label = "Enable Inventory & Guild Bank module",
-			tooltip = "Inventory and Guild Bank tabs: bags, bank, equipment, mail, auctions and guild banks, the Character Info window and item counts in tooltips." .. OFF_NOTE,
+	{ title = "Inventory module", items = {
+		{ kind = "checkbox", tbl = Modules, key = "inventory", module = "inventory", default = true, label = "Enable Inventory module",
+			tooltip = "Inventory tab: bags, bank, equipment, mail and auctions of every character, the Character Info window and item counts in tooltips." .. OFF_NOTE,
 			onChange = ModuleChanged("inventory") },
 		{ kind = "checkbox", tbl = Settings_, key = "tooltipOwners", default = true, dependsOn = "inventory",
 			label = "Show item counts on alts",
@@ -133,8 +165,24 @@ AM.OPTION_SECTIONS = {
 				value = math.floor(value + 0.5)
 				return value == 0 and "No limit" or tostring(value)
 			end,
-			tooltip = "Most items shown per row in the Inventory and Guild Bank tabs. A wider window shows more items per row, up to this number; a narrower one shows fewer. No limit: as many as fit.",
-			onChange = function() AM:RefreshUI("inventory"); AM:RefreshUI("guild") end },
+			tooltip = "Most items shown per row in the Inventory tab. A wider window shows more items per row, up to this number; a narrower one shows fewer. No limit: as many as fit.",
+			onChange = function() AM:RefreshUI("inventory") end },
+	} },
+	{ title = "Guild Bank module", items = {
+		{ kind = "checkbox", tbl = Modules, key = "guild", module = "guild", default = true, label = "Enable Guild Bank module",
+			tooltip = "Guild Bank tab: every tab of your guild banks, as last seen by any of your characters, and guild bank counts in item tooltips." .. OFF_NOTE,
+			onChange = ModuleChanged("guild") },
+		{ kind = "checkbox", tbl = Settings_, key = "tooltipGuild", default = true, dependsOn = "guild",
+			label = "Show guild bank counts",
+			tooltip = "Item tooltips show how many of the item each of your guild banks holds." },
+		{ kind = "slider", tbl = Settings_, key = "guildItemColumns", default = 0, min = 0, max = 30, step = 1, dependsOn = "guild",
+			label = "Item columns",
+			format = function(value)
+				value = math.floor(value + 0.5)
+				return value == 0 and "No limit" or tostring(value)
+			end,
+			tooltip = "Most items shown per row in the Guild Bank tab. A wider window shows more items per row, up to this number; a narrower one shows fewer. No limit: as many as fit.",
+			onChange = function() AM:RefreshUI("guild") end },
 	} },
 }
 

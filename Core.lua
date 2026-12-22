@@ -89,14 +89,22 @@ local DEFAULTS = {
 	settings = {
 		minimap = { angle = 215, hide = false },
 		-- Options page (Options.lua)
-		scale = 1,                   -- AltMaster windows
+		-- Characters tab: information shown (General module options)
+		characterColumns = { experience = true, location = true, gold = true, lastSeen = true,
+			mail = true, talents = true, legacy = true, transmog = true },
+		-- Scale of each kind of window (Widgets.lua, AM.WindowScale)
+		scales = { main = 1, profession = 1, character = 1, talents = 1, legacy = 1 },
 		floatButton = { show = false, size = 40, locked = false }, -- floating button to open AltMaster (Shortcuts.lua)
 		startTab = "characters",    -- tab shown when AltMaster is opened ("last": the last one used)
 		lockWindow = false,          -- main window: locked where the player left it (no moving, no resizing)
 		tooltipOwners = true,        -- item tooltips: count on each alt
 		tooltipRecipes = true,       -- recipe tooltips: status on each alt
 		inventorySections = true,    -- Inventory tab: one section per location
-		itemColumns = 0,             -- Inventory and Guild Bank tabs: most items per row (0 = as many as fit)
+		itemColumns = 0,             -- Inventory tab: most items per row (0 = as many as fit)
+		guildItemColumns = 0,        -- Guild Bank tab: most items per row (0 = as many as fit)
+		tooltipGuild = true,         -- item tooltips: count in each guild bank
+		inventoryCharSort = "name",  -- Inventory tab: character list order (name, level, free)
+		guildCharSort = "name",      -- Guild Bank tab: character list order (name, level)
 		inventorySplit = { bags = false, bank = false, mail = false }, -- sections split per bag/letter
 		guildSections = true,        -- Guild tab: one section per guild bank tab
 		nativeOtherReagents = true,  -- "Reagents from Other Characters" in the game's profession window
@@ -108,7 +116,8 @@ local DEFAULTS = {
 		modules = {
 			general = true,      -- XP, rested XP, gold, location, talents, Legacy, transmog, world map
 			professions = true,  -- profession levels, recipes, profession windows, recipe tooltips
-			inventory = true,    -- bags, bank, equipment, mail, auctions, guild bank, item count tooltips
+			inventory = true,    -- bags, bank, equipment, mail, auctions, item count tooltips
+			guild = true,        -- guild banks, guild bank counts in item tooltips
 		},
 	},
 }
@@ -178,7 +187,26 @@ end
 AM:On("ADDON_LOADED", function(_, name)
 	if name ~= ADDON then return end
 	AltMasterDB = AltMasterDB or {}
+	local settings = AltMasterDB.settings
+	-- One scale for every window (before 1.0.0): becomes the scale of each window
+	if settings and settings.scale and not settings.scales then
+		settings.scales = {}
+		for key in pairs(DEFAULTS.settings.scales) do settings.scales[key] = settings.scale end
+	end
+	if settings then settings.scale = nil end
+	-- Guild Bank was part of the Inventory module (before 1.0.0): starts with the same state
+	if settings and settings.modules and settings.modules.guild == nil and settings.modules.inventory == false then
+		settings.modules.guild = false
+	end
+	if settings and settings.itemColumns and not settings.guildItemColumns then
+		settings.guildItemColumns = settings.itemColumns
+	end
 	ApplyDefaults(AltMasterDB, DEFAULTS)
+	-- Scales are chosen from a list in steps of 5% (70% to 150%): round anything else
+	local scales = AltMasterDB.settings.scales
+	for key, value in pairs(scales) do
+		scales[key] = math.min(1.5, math.max(0.7, math.floor((tonumber(value) or 1) * 20 + 0.5) / 20))
+	end
 end)
 
 AM:On("PLAYER_LOGIN", function()

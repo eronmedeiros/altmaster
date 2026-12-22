@@ -119,24 +119,28 @@ Options > AddOns > **AltMaster** (or `/am options`), or the **Settings** side ta
 | Section | Option | Default |
 |---|---|---|
 | Window | Opening tab: the tab shown every time AltMaster is opened (Characters, Professions, Inventory, Guild Bank, About, Settings or Last tab used) | Characters |
-| Window | Hide minimap button | off |
 | Window | Lock AltMaster window (no moving, no resizing) | off |
-| Window | Window scale (70%–130%) for the main, profession and Character Info windows | 100% |
+| Window | Window scale (70%–150%), one option per window: main, profession, Character Info, Talents and Legacy | 100% |
+| Shortcuts | Hide minimap button | off |
 | Shortcuts | Show AltMaster button | off |
 | Shortcuts | Button size (24–80 px) | 40 px |
 | Shortcuts | Lock button position | off |
 | Shortcuts | Key to open AltMaster | none |
 | General module | **Enable General module** | on |
+| General module | Show experience, location, gold, mail, talents, Legacy points, transmog, last login (Characters tab columns, one option each) | on |
 | Professions module | **Enable Professions module** | on |
 | Professions module | Show recipe status for alts (recipe tooltips) | on |
 | Professions module | Reagents from Other Characters in the game's profession window | on |
 | Professions module | Count mail in Reagents from Other Characters | on |
-| Inventory & Guild Bank module | **Enable Inventory & Guild Bank module** | on |
-| Inventory & Guild Bank module | Show item counts on alts (item tooltips) | on |
-| Inventory & Guild Bank module | Show items in sections (Inventory tab, same as its Sections checkbox) | on |
-| Inventory & Guild Bank module | Item columns: most items per row in the Inventory and Guild Bank tabs (0–30; a wider window shows more, up to this number) | No limit |
+| Inventory module | **Enable Inventory module** | on |
+| Inventory module | Show item counts on alts (item tooltips) | on |
+| Inventory module | Show items in sections (Inventory tab, same as its Sections checkbox) | on |
+| Inventory module | Item columns: most items per row in the Inventory tab (0–30; a wider window shows more, up to this number) | No limit |
+| Guild Bank module | **Enable Guild Bank module** | on |
+| Guild Bank module | Show guild bank counts (item tooltips) | on |
+| Guild Bank module | Item columns: most items per row in the Guild Bank tab (0–30) | No limit |
 
-The Window section also has **Open AltMaster** and **Reset window size and position** buttons; the Shortcuts section has **Reset button position** and **Put AltMaster on an action bar**.
+The Window section also has **Open AltMaster** and **Reset window size and position** (every window back to 100% and its default place) buttons; the Shortcuts section has **Reset button position** and **Put AltMaster on an action bar**.
 
 #### Modules
 Each module can be turned off. A module that is off records nothing, its tabs and tooltip lines are hidden, and its other options are greyed out. What it recorded before is kept and comes back when it is turned on again.
@@ -145,9 +149,10 @@ Each module can be turned off. A module that is off records nothing, its tabs an
 |---|---|
 | General | Characters tab: XP and rested XP, gold, location, talents and Legacy, transmog; the characters' faces on the world map; the stats, reputation, skills, PvP, currency and statistics of the Character Info window |
 | Professions | Professions tab: profession levels, recipes, AltMaster's profession window, recipe tooltips, Reagents from Other Characters |
-| Inventory & Guild Bank | Inventory and Guild Bank tabs: bags, bank, equipment and equipment sets, mail, auctions, guild banks, the Character Info window, item count tooltips |
+| Inventory | Inventory tab: bags, bank, equipment and equipment sets, mail, auctions, the Character Info window, item count tooltips |
+| Guild Bank | Guild Bank tab: guild banks, guild bank counts in item tooltips |
 
-Name, class, race, level and guild are always recorded: every module uses them to list the characters. Reagents from Other Characters needs both the Professions and the Inventory & Guild Bank modules. If every module is off, the AltMaster window opens on its Settings tab.
+Name, class, race, level and guild are always recorded: every module uses them to list the characters. Reagents from Other Characters needs both the Professions and the Inventory modules. If every module is off, the AltMaster window opens on its Settings tab.
 
 ### Item tooltips
 - Every item lists each alt that owns it, with the count in **bags + bank** (plus **mail** when some are waiting in the mailbox). Alts that do not own the item are not listed.
@@ -217,6 +222,10 @@ Copy the `AltMaster` folder into `World of Warcraft\_forever_\Interface\AddOns\`
 ## Development
 
 For development, the `AltMaster` folder can be linked into the game's AddOns folder instead of copied (on Windows: `mklink /J "<WoW>\_forever_\Interface\AddOns\AltMaster" "<repo>\AltMaster"`). Edit the files and run `/reload` in game.
+
+## Support
+
+AltMaster is free and always will be. If it saves you time and you want to say thanks, you can buy me a coffee on [Ko-fi](https://ko-fi.com/eronmedeiros).
 
 ## License
 

@@ -6,7 +6,7 @@ AM.panelOrder = {}
 AM.sidePages = {}
 
 -- Module (Options page) each tab belongs to
-local PANEL_MODULE = { characters = "general", professions = "professions", inventory = "inventory", guild = "inventory" }
+local PANEL_MODULE = { characters = "general", professions = "professions", inventory = "inventory", guild = "guild" }
 
 -- Registers a bottom tab. def = { key=, label=, create=function(panel), refresh=function(panel) }
 function AM:RegisterPanel(def)
@@ -165,14 +165,24 @@ function AM:ApplyMainLayout()
 	end
 end
 
--- Restores the default size and position (Options page)
+-- Restores every window's default scale (100%) and position, and the main window's default
+-- size (Options page)
 function AM:ResetWindowSize()
 	local s = AltMasterDB.settings
 	s.mainWidth, s.mainHeight, s.mainLeft, s.mainTop = nil, nil, nil, nil
+	for key in pairs(s.scales) do s.scales[key] = 1 end
+	for _, f in ipairs(AM.windows) do
+		f:SetScale(1)
+		if f ~= self.frame then
+			f:ClearAllPoints()
+			f:SetPoint("CENTER", 0, 20)
+		end
+	end
 	if self.frame then
 		self:ApplyMainLayout()
 		self:RefreshUI()
 	end
+	if self.RefreshSettingsPage then self:RefreshSettingsPage() end
 end
 
 -- Lock (Options page): a locked window cannot be moved or resized

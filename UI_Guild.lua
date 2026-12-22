@@ -239,8 +239,12 @@ local function Create(panel)
 	left:SetPoint("TOPLEFT", 0, 0)
 	left:SetPoint("BOTTOMLEFT", 0, 0)
 	left:SetWidth(LEFT_W)
+	local sort = AM.CreateCharSortDropdown(left, "guildCharSort", { "name", "level" },
+		function() AM:RefreshUI("guild") end)
+	sort:SetPoint("TOPLEFT", 0, 0)
+	sort:SetPoint("TOPRIGHT", -14, 0)
 	panel.charList = AM.CreateScrollList(left, 32, CharInitRow, CharFillRow)
-	panel.charList:SetPoint("TOPLEFT", 0, 0)
+	panel.charList:SetPoint("TOPLEFT", 0, -30)
 	panel.charList:SetPoint("BOTTOMRIGHT", -14, 0)
 
 	local divider = panel:CreateTexture(nil, "ARTWORK")
@@ -309,12 +313,7 @@ local function Create(panel)
 end
 
 local function Refresh(panel)
-	local chars = AM:IterateChars()
-	table.sort(chars, function(a, b)
-		if (a.guild or "~") ~= (b.guild or "~") then return (a.guild or "~") < (b.guild or "~") end
-		if (a.level or 0) ~= (b.level or 0) then return (a.level or 0) > (b.level or 0) end
-		return (a.name or "") < (b.name or "")
-	end)
+	local chars = AM.SortChars(AM:IterateChars(), AltMasterDB.settings.guildCharSort)
 	if not AM.guildSelected or not AltMasterDB.chars[AM.guildSelected] then
 		AM.guildSelected = AM.playerGUID
 	end
@@ -369,7 +368,7 @@ local function Refresh(panel)
 	end
 
 	local width = panel.grid:GetWidth()
-	local perRow = AM.ItemsPerRow(width, ITEM_SIZE, ITEM_GAP)
+	local perRow = AM.ItemsPerRow(width, ITEM_SIZE, ITEM_GAP, "guildItemColumns")
 	local rows, stacks = BuildRows(g, perRow, useSections)
 	panel.grid:SetList(rows)
 

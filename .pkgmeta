@@ -8,4 +8,5 @@ manual-changelog:
 ignore:
   - .gitignore
   - .pkgmeta
+  - .github
   - AltMaster.png

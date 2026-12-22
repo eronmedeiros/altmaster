@@ -166,7 +166,7 @@ local function ShowExport(text)
 end
 
 local function CreateTalentWindow()
-	local f = AM.CreateChildWindow("AltMasterTalentFrame", FRAME_W, FRAME_H)
+	local f = AM.CreateChildWindow("AltMasterTalentFrame", FRAME_W, FRAME_H, "talents")
 	frame = f
 
 	local tf = CreateFrame("Frame", nil, f)

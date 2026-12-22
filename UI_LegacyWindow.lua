@@ -41,7 +41,7 @@ local function CreateRingedIcon(parent, size, ringAtlas, ringSize)
 end
 
 local function CreateLegacyWindow()
-	local f = AM.CreateChildWindow("AltMasterLegacyFrame", FRAME_W, FRAME_H)
+	local f = AM.CreateChildWindow("AltMasterLegacyFrame", FRAME_W, FRAME_H, "legacy")
 	frame = f
 
 	local page = CreateFrame("Frame", nil, f)
