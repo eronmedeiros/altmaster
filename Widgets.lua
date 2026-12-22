@@ -1,0 +1,817 @@
+-- AltMaster: reusable UI widgets (Blizzard UI style)
+local _, AM = ...
+
+AM.ROW_HEIGHT = 24
+
+---------------------------------------------------------------------------
+-- Atlas helper
+---------------------------------------------------------------------------
+-- Sets an atlas when the client has it; otherwise runs fallback(texture), if given.
+-- Returns whether the atlas was set.
+function AM.SetAtlasOr(texture, atlas, useAtlasSize, fallback)
+	if atlas and C_Texture.GetAtlasInfo(atlas) then
+		texture:SetAtlas(atlas, useAtlasSize)
+		return true
+	end
+	if fallback then fallback(texture) end
+	return false
+end
+
+-- Name of a font object, or of the fallback when the client does not have it
+function AM.FontOr(name, fallback)
+	return _G[name] and name or fallback
+end
+
+---------------------------------------------------------------------------
+-- Windows
+---------------------------------------------------------------------------
+-- Every AltMaster window, so the "Window scale" option can reach them all (Options.lua)
+AM.windows = {}
+
+-- Movable window shared by every AltMaster window: shown above the action bars (HIGH strata),
+-- kept on screen, dragged by its title area, scaled by the "Window scale" option.
+local function SetupWindow(f, width, height)
+	f:SetSize(width, height)
+	f:SetToplevel(true)
+	f:SetFrameStrata("HIGH") -- above action bars, unit frames and the Personal Resource Display
+	f:SetMovable(true)
+	f:EnableMouse(true)
+	f:SetClampedToScreen(true)
+	f:RegisterForDrag("LeftButton")
+	f:SetScript("OnDragStart", f.StartMoving)
+	f:SetScript("OnDragStop", f.StopMovingOrSizing)
+	f:SetScale(AltMasterDB and AltMasterDB.settings.scale or 1)
+	f:Hide()
+	table.insert(AM.windows, f)
+end
+
+-- Main window: portrait frame, title, close button and "Inset"
+function AM.CreateWindow(name, width, height, title, icon)
+	local f = CreateFrame("Frame", name, UIParent, "ButtonFrameTemplate")
+	SetupWindow(f, width, height)
+	f:SetPoint("CENTER")
+	ButtonFrameTemplate_HideButtonBar(f)
+	f:SetTitle(title)
+	if icon then f:SetPortraitToAsset(icon) end
+	f.Inset:ClearAllPoints()
+	f.Inset:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -60)
+	f.Inset:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -6, 26)
+	AM.SetClosesOnEscape(name, true)
+	return f
+end
+
+-- Window opened on top of the main one (profession, Character Info, Talents, Legacy):
+-- a portrait frame that comes to the front when shown; ESC closes it before the main window.
+function AM.CreateChildWindow(name, width, height)
+	local f = CreateFrame("Frame", name, UIParent, "PortraitFrameTemplate")
+	SetupWindow(f, width, height)
+	f:SetPoint("CENTER", 0, 20)
+	AM.StackEscape(f)
+	f:HookScript("OnShow", function(self) self:Raise() end)
+	return f
+end
+
+-- ESC closes every frame listed in UISpecialFrames at once. To close one window per
+-- key press, only the top-most AltMaster window is kept in that list.
+function AM.SetClosesOnEscape(name, enabled)
+	for i = #UISpecialFrames, 1, -1 do
+		if UISpecialFrames[i] == name then table.remove(UISpecialFrames, i) end
+	end
+	if enabled then table.insert(UISpecialFrames, name) end
+end
+
+-- "child" sits on top of the main window: while child is shown, ESC closes only the
+-- child; once it is hidden, the next ESC closes the main window.
+local stacked = {}
+function AM.StackEscape(child)
+	local childName = child:GetName()
+	table.insert(stacked, child)
+	AM.SetClosesOnEscape(childName, false)
+	child:HookScript("OnShow", function()
+		AM.SetClosesOnEscape("AltMasterFrame", false)
+		AM.SetClosesOnEscape(childName, true)
+	end)
+	child:HookScript("OnHide", function()
+		-- Deferred: the ESC handler is still looping over UISpecialFrames at this point,
+		-- and re-adding the main window now would close it with the same key press.
+		C_Timer.After(0, function()
+			AM.SetClosesOnEscape(childName, false)
+			for _, other in ipairs(stacked) do
+				if other:IsShown() then return end -- ESC closes the other windows first
+			end
+			AM.SetClosesOnEscape("AltMasterFrame", true)
+		end)
+	end)
+end
+
+---------------------------------------------------------------------------
+-- Scrolling list (modern ScrollBox)
+---------------------------------------------------------------------------
+-- initRow(row) runs once per created row; fillRow(row, data) every time a row is displayed.
+-- Optional heightOf(data) gives rows different heights (rowHeight is then the default).
+function AM.CreateScrollList(parent, rowHeight, initRow, fillRow, heightOf)
+	local box = CreateFrame("Frame", nil, parent, "WowScrollBoxList")
+	local bar = CreateFrame("EventFrame", nil, parent, "MinimalScrollBar")
+	bar:SetPoint("TOPLEFT", box, "TOPRIGHT", 6, -2)
+	bar:SetPoint("BOTTOMLEFT", box, "BOTTOMRIGHT", 6, 2)
+
+	local view = CreateScrollBoxListLinearView()
+	if heightOf then
+		view:SetElementExtentCalculator(function(_, element) return heightOf(element.data) or rowHeight end)
+	else
+		view:SetElementExtent(rowHeight)
+	end
+	view:SetElementInitializer("Button", function(row, data)
+		if not row.amCreated then
+			row.amCreated = true
+			row:SetHeight(rowHeight)
+			row.stripe = row:CreateTexture(nil, "BACKGROUND")
+			row.stripe:SetAllPoints()
+			row.stripe:SetColorTexture(1, 1, 1, 0.04)
+			row.highlight = row:CreateTexture(nil, "HIGHLIGHT")
+			row.highlight:SetAllPoints()
+			row.highlight:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+			row.highlight:SetBlendMode("ADD")
+			row.highlight:SetAlpha(0.5)
+			row.selected = row:CreateTexture(nil, "BORDER")
+			row.selected:SetAllPoints()
+			row.selected:SetColorTexture(1, 0.82, 0, 0.15)
+			row.selected:Hide()
+			row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+			initRow(row)
+		end
+		if heightOf then row:SetHeight(heightOf(data.data) or rowHeight) end
+		row.stripe:SetShown(data.index % 2 == 0)
+		fillRow(row, data.data)
+	end)
+	ScrollUtil.InitScrollBoxListWithScrollBar(box, bar, view)
+	box.scrollBar = bar
+	hooksecurefunc(box, "SetShown", function(self, shown) self.scrollBar:SetShown(shown) end)
+
+	function box:SetList(list)
+		local wrapped = {}
+		for i, item in ipairs(list) do
+			wrapped[i] = { index = i, data = item }
+		end
+		local provider = CreateDataProvider(wrapped)
+		self:SetDataProvider(provider, ScrollBoxConstants.RetainScrollPosition)
+	end
+
+	return box, bar
+end
+
+---------------------------------------------------------------------------
+-- Plain text
+---------------------------------------------------------------------------
+function AM.CreateText(parent, template, justify, width)
+	local fs = parent:CreateFontString(nil, "OVERLAY", template or "GameFontHighlightSmall")
+	fs:SetJustifyH(justify or "LEFT")
+	if width then fs:SetWidth(width) end
+	fs:SetWordWrap(false)
+	return fs
+end
+
+---------------------------------------------------------------------------
+-- Table with sortable, resizable columns
+---------------------------------------------------------------------------
+-- def = {
+--   id = "characters",             -- widths and sort order are saved under this name
+--   xOffset = 24,                  -- space before the first column (e.g. a class icon)
+--   rowHeight = 24,
+--   columns = {
+--     { key =, label =, width =, minWidth =, justify =, font =,
+--       value = function(entry) end,  -- sort value (number or string); nil sorts last
+--       descFirst = true,             -- first click sorts high to low
+--       create = function(row) return region end,     -- custom cell (default: text)
+--       layout = function(region, width) end },       -- custom cell width handling
+--   },
+--   defaultSort = { key =, desc = },
+--   tieBreak = function(a, b) end,   -- order of entries with equal values
+--   initRow = function(row) end,     -- row.cells[columnKey] already exist
+--   fillRow = function(row, entry) end,
+-- }
+-- Click a header to sort (again to reverse), drag a header's right edge to move the border
+-- with the next column, right-click the header to restore the default widths and order.
+-- The columns always fill the table's width, keeping their proportions.
+local SORT_ARROW = "Interface\\Buttons\\UI-SortArrow"
+
+function AM.CreateTable(parent, def)
+	local t = { def = def, version = 0, data = {} }
+	local cols = def.columns
+	local xOffset = def.xOffset or 0
+	local header -- created below; used by the width functions
+
+	local function Saved()
+		local all = AltMasterDB.settings.columns
+		if not all then all = {}; AltMasterDB.settings.columns = all end
+		local saved = all[def.id]
+		if not saved then saved = { widths = {} }; all[def.id] = saved end
+		saved.widths = saved.widths or {}
+		return saved
+	end
+
+	-- Preferred width of a column (saved, or the default). The columns always fill the
+	-- table: each one gets its share of the available width in proportion to these.
+	local function Preferred(col)
+		return Saved().widths[col.key] or col.width
+	end
+
+	-- Computes the width shown for each column (t.eff) and the scale used (t.scale)
+	local function ComputeWidths()
+		local total = 0
+		for _, col in ipairs(cols) do total = total + Preferred(col) end
+		local available = (header:GetWidth() or 0) - xOffset
+		t.scale = (available > 0 and total > 0) and (available / total) or 1
+		t.eff = {}
+		local used = 0
+		for i, col in ipairs(cols) do
+			local w
+			if i == #cols and available > 0 then
+				w = available - used -- the last column takes what is left after rounding
+			else
+				w = math.floor(Preferred(col) * t.scale + 0.5)
+			end
+			w = math.max(col.minWidth or 30, w)
+			t.eff[col.key] = w
+			used = used + w
+		end
+	end
+
+	function t:Width(col)
+		return (self.eff and self.eff[col.key]) or Preferred(col)
+	end
+
+	function t:SortState()
+		local saved = Saved()
+		local key = saved.sort or (def.defaultSort and def.defaultSort.key)
+		local desc = saved.sort and saved.desc or (not saved.sort and def.defaultSort and def.defaultSort.desc)
+		return key, desc and true or false
+	end
+
+	local function LayoutRow(row)
+		local x = xOffset
+		for _, col in ipairs(cols) do
+			local w = t:Width(col)
+			local region = row.cells[col.key]
+			region:ClearAllPoints()
+			region:SetPoint("LEFT", row, "LEFT", x + 3, 0)
+			if col.layout then col.layout(region, w) else region:SetWidth(math.max(1, w - 6)) end
+			x = x + w
+		end
+		row.amLayout = t.version
+	end
+
+	-- Header
+	header = CreateFrame("Frame", nil, parent)
+	header:SetHeight(20)
+	header:SetClipsChildren(true)
+	local line = header:CreateTexture(nil, "ARTWORK")
+	line:SetColorTexture(1, 0.82, 0, 0.25)
+	line:SetHeight(1)
+	line:SetPoint("BOTTOMLEFT", 0, 0)
+	line:SetPoint("BOTTOMRIGHT", 0, 0)
+	t.header = header
+	header.buttons = {}
+
+	local function HeaderTooltip(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:AddLine(self.col.label)
+		if self.col.value then GameTooltip:AddLine("Click: sort (click again to reverse)", 1, 1, 1) end
+		GameTooltip:AddLine("Drag the column edge: resize", 1, 1, 1)
+		GameTooltip:AddLine("Right-click: default widths and order", 1, 1, 1)
+		GameTooltip:Show()
+	end
+
+	for _, col in ipairs(cols) do
+		local b = CreateFrame("Button", nil, header)
+		b.col = col
+		b:SetHeight(20)
+		b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+		b.text = AM.CreateText(b, "GameFontNormalSmall", col.justify or "LEFT")
+		b.text:SetPoint("LEFT", 3, 0)
+		b.text:SetPoint("RIGHT", -14, 0)
+		b.text:SetText(col.label)
+		b.arrow = b:CreateTexture(nil, "OVERLAY")
+		b.arrow:SetTexture(SORT_ARROW)
+		b.arrow:SetSize(9, 8)
+		b.arrow:SetPoint("RIGHT", -5, 0)
+		b.arrow:Hide()
+		local hl = b:CreateTexture(nil, "HIGHLIGHT")
+		hl:SetAllPoints()
+		hl:SetColorTexture(1, 1, 1, 0.06)
+		b:SetScript("OnClick", function(self, button)
+			if button == "RightButton" then
+				local saved = Saved()
+				wipe(saved.widths)
+				saved.sort, saved.desc = nil, nil
+				t:Relayout()
+				t:Refresh()
+				return
+			end
+			if not self.col.value then return end
+			local saved = Saved()
+			local key, desc = t:SortState()
+			if key == self.col.key then
+				saved.sort, saved.desc = key, not desc
+			else
+				saved.sort, saved.desc = self.col.key, self.col.descFirst and true or false
+			end
+			t:Refresh()
+		end)
+		b:SetScript("OnEnter", HeaderTooltip)
+		b:SetScript("OnLeave", GameTooltip_Hide)
+
+		-- Resize grip on the right edge
+		local grip = CreateFrame("Frame", nil, b)
+		grip:SetWidth(8)
+		grip:SetPoint("TOPRIGHT", 4, 0)
+		grip:SetPoint("BOTTOMRIGHT", 4, 0)
+		grip:SetFrameLevel(b:GetFrameLevel() + 2)
+		grip:EnableMouse(true)
+		grip.mark = grip:CreateTexture(nil, "OVERLAY")
+		grip.mark:SetColorTexture(1, 0.82, 0, 0.35)
+		grip.mark:SetWidth(1)
+		grip.mark:SetPoint("TOP", 0, -3)
+		grip.mark:SetPoint("BOTTOM", 0, 3)
+		grip.mark:SetAlpha(0.5)
+		grip:SetScript("OnEnter", function(self)
+			self.mark:SetAlpha(1)
+			pcall(SetCursor, "UI_RESIZE_CURSOR")
+		end)
+		grip:SetScript("OnLeave", function(self)
+			if not self.dragging then
+				self.mark:SetAlpha(0.5)
+				ResetCursor()
+			end
+		end)
+		-- Dragging moves the border between this column and the next one: one grows, the
+		-- other shrinks, so the columns still fill the table
+		grip:SetScript("OnMouseDown", function(self)
+			local next = cols[self.index + 1]
+			if not next then return end
+			self.dragging = true
+			self.startX = GetCursorPosition() / self:GetEffectiveScale()
+			self.startW, self.startNext = t:Width(col), t:Width(next)
+			local scale = t.scale or 1
+			self:SetScript("OnUpdate", function()
+				local x = GetCursorPosition() / self:GetEffectiveScale()
+				local pair = self.startW + self.startNext
+				local minA, minB = col.minWidth or 30, next.minWidth or 30
+				local w = math.floor(math.min(math.max(minA, self.startW + x - self.startX), pair - minB) + 0.5)
+				if w ~= t:Width(col) then
+					local widths = Saved().widths
+					widths[col.key] = w / scale
+					widths[next.key] = (pair - w) / scale
+					t:Relayout()
+				end
+			end)
+		end)
+		grip:SetScript("OnMouseUp", function(self)
+			self.dragging = false
+			self:SetScript("OnUpdate", nil)
+			if not self:IsMouseOver() then
+				self.mark:SetAlpha(0.5)
+				ResetCursor()
+			end
+			t:Refresh() -- cells that draw by width (bars) are redrawn
+		end)
+		grip.index = #header.buttons + 1
+		header.buttons[#header.buttons + 1] = b
+		-- The last column's right edge is the table's edge: nothing to drag there
+		if grip.index == #cols then grip:Hide() end
+		b.grip = grip
+		header.buttons[col.key] = b
+	end
+
+	-- Rows
+	t.list = AM.CreateScrollList(parent, def.rowHeight or AM.ROW_HEIGHT, function(row)
+		row.cells = {}
+		for _, col in ipairs(cols) do
+			local region = col.create and col.create(row)
+				or AM.CreateText(row, col.font or "GameFontHighlightSmall", col.justify or "LEFT")
+			row.cells[col.key] = region
+		end
+		if def.initRow then def.initRow(row) end
+	end, function(row, entry)
+		if row.amLayout ~= t.version then LayoutRow(row) end
+		def.fillRow(row, entry)
+	end)
+	t.list:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -2)
+
+	-- Positions header buttons and visible rows from the current widths
+	function t:Relayout()
+		self.version = self.version + 1
+		ComputeWidths()
+		local x = xOffset
+		for _, col in ipairs(cols) do
+			local b, w = header.buttons[col.key], self:Width(col)
+			b:ClearAllPoints()
+			b:SetPoint("LEFT", header, "LEFT", x, 0)
+			b:SetWidth(w)
+			x = x + w
+		end
+		if self.list.ForEachFrame then
+			self.list:ForEachFrame(function(row) if row.cells then LayoutRow(row) end end)
+		end
+	end
+
+	local function Compare(colDef, desc)
+		return function(a, b)
+			local va, vb = colDef.value(a), colDef.value(b)
+			if va ~= vb then
+				if va == nil then return false end
+				if vb == nil then return true end
+				if type(va) ~= type(vb) then va, vb = tostring(va), tostring(vb) end
+				if type(va) == "string" then va, vb = va:lower(), vb:lower() end
+				if va ~= vb then
+					if desc then return va > vb end
+					return va < vb
+				end
+			end
+			if def.tieBreak then return def.tieBreak(a, b) end
+			return false
+		end
+	end
+
+	-- Sorts the entries and shows them
+	function t:SetData(list)
+		self.data = list or {}
+		local key, desc = self:SortState()
+		local sortCol
+		for _, col in ipairs(cols) do
+			local b = header.buttons[col.key]
+			local active = col.key == key and col.value ~= nil
+			b.arrow:SetShown(active)
+			if active then
+				sortCol = col
+				-- The arrow points down for high to low
+				if desc then b.arrow:SetTexCoord(0, 0.5625, 0, 1) else b.arrow:SetTexCoord(0, 0.5625, 1, 0) end
+			end
+		end
+		if sortCol then
+			table.sort(self.data, Compare(sortCol, desc))
+		elseif def.tieBreak then
+			table.sort(self.data, def.tieBreak)
+		end
+		self.list:SetList(self.data)
+	end
+
+	function t:Refresh()
+		self:SetData(self.data)
+	end
+
+	-- The columns follow the table's width (window resized)
+	header:SetScript("OnSizeChanged", function() t:Relayout() end)
+	t:Relayout()
+	return t
+end
+
+---------------------------------------------------------------------------
+-- XP bar with rested XP overlay
+---------------------------------------------------------------------------
+function AM.CreateXPBar(parent, width, height)
+	local bar = CreateFrame("StatusBar", nil, parent)
+	bar:SetSize(width, height)
+	bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
+	bar:SetStatusBarColor(0.58, 0.0, 0.55)
+	bar:SetMinMaxValues(0, 1)
+
+	bar.bg = bar:CreateTexture(nil, "BACKGROUND")
+	bar.bg:SetAllPoints()
+	bar.bg:SetColorTexture(0, 0, 0, 0.5)
+
+	bar.rest = bar:CreateTexture(nil, "BORDER")
+	bar.rest:SetTexture("Interface\\TargetingFrame\\UI-StatusBar")
+	bar.rest:SetVertexColor(0.0, 0.39, 0.88, 0.6)
+	bar.rest:SetPoint("TOP")
+	bar.rest:SetPoint("BOTTOM")
+
+	bar.border = CreateFrame("Frame", nil, bar, "BackdropTemplate")
+	bar.border:SetPoint("TOPLEFT", -1, 1)
+	bar.border:SetPoint("BOTTOMRIGHT", 1, -1)
+	bar.border:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
+	bar.border:SetBackdropBorderColor(0, 0, 0, 0.8)
+
+	bar.text = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	bar.text:SetPoint("CENTER")
+
+	function bar:SetXP(cur, max, rested)
+		if not max or max <= 0 then
+			self:SetValue(1)
+			self:SetStatusBarColor(0.5, 0.5, 0.5)
+			self.rest:Hide()
+			return
+		end
+		self:SetStatusBarColor(0.58, 0.0, 0.55)
+		local p = math.min(1, cur / max)
+		self:SetValue(p)
+		local w = self:GetWidth()
+		local restEnd = math.min(1, (cur + (rested or 0)) / max)
+		if rested and rested > 0 and restEnd > p then
+			self.rest:ClearAllPoints()
+			self.rest:SetPoint("TOP")
+			self.rest:SetPoint("BOTTOM")
+			self.rest:SetPoint("LEFT", self, "LEFT", w * p, 0)
+			self.rest:SetWidth(math.max(1, w * (restEnd - p)))
+			self.rest:Show()
+		else
+			self.rest:Hide()
+		end
+	end
+
+	return bar
+end
+
+---------------------------------------------------------------------------
+-- Item button (icon, quality border and count)
+---------------------------------------------------------------------------
+-- framed: draws the bag slot look around the icon (dark slot behind it and the same
+-- frame the game's bag and action buttons use)
+function AM.CreateItemButton(parent, size, framed)
+	local b = CreateFrame("Button", nil, parent)
+	b:SetSize(size, size)
+
+	b.icon = b:CreateTexture(nil, "ARTWORK")
+	b.icon:SetAllPoints()
+	b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+
+	if framed then
+		-- The game's 37px slot art is drawn on 64px textures
+		local art = size * 64 / 37
+		b.slot = b:CreateTexture(nil, "BACKGROUND")
+		b.slot:SetTexture("Interface\\Buttons\\UI-EmptySlot-Disabled")
+		b.slot:SetSize(art, art)
+		b.slot:SetPoint("CENTER")
+		b.frame = b:CreateTexture(nil, "ARTWORK", nil, 1)
+		b.frame:SetTexture("Interface\\Buttons\\UI-Quickslot2")
+		b.frame:SetSize(art, art)
+		b.frame:SetPoint("CENTER", 0, -1 * size / 37)
+	end
+
+	b.border = b:CreateTexture(nil, "OVERLAY")
+	b.border:SetTexture("Interface\\Common\\WhiteIconFrame")
+	b.border:SetAllPoints()
+
+	b.count = b:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+	b.count:SetPoint("BOTTOMRIGHT", -2, 2)
+
+	local hl = b:CreateTexture(nil, "HIGHLIGHT")
+	hl:SetAllPoints()
+	hl:SetTexture("Interface\\Buttons\\ButtonHilight-Square")
+	hl:SetBlendMode("ADD")
+
+	function b:SetItem(item)
+		self.item = item
+		if not item then self:Hide(); return end
+		self.icon:SetTexture(item.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+		local q = item.q
+		local color = q and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q]
+		if color and q >= 2 then
+			self.border:SetVertexColor(color.r, color.g, color.b)
+			self.border:Show()
+		else
+			self.border:Hide()
+		end
+		self.count:SetText((item.n and item.n > 1) and item.n or "")
+		-- Auctions that are over (sold, or past their end) are shown in grey
+		local endsBy = item.auctionID and AM.AuctionEndsBy(item)
+		self.icon:SetDesaturated((item.ahSold or (endsBy and endsBy < time())) and true or false)
+		self:Show()
+	end
+
+	b:SetScript("OnEnter", function(self)
+		if not self.item then return end
+		local item = self.item
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		if item.link then
+			GameTooltip:SetHyperlink(item.link)
+		elseif item.id and item.id > 0 then
+			GameTooltip:SetItemByID(item.id)
+		elseif item.spellID then -- recipes that create no item (e.g. enchantments)
+			GameTooltip:SetSpellByID(item.spellID)
+		end
+		if item.auctionID then -- one of the character's auctions
+			GameTooltip:AddLine(" ")
+			if item.ahSold then
+				GameTooltip:AddLine("Sold: the payment arrives by mail", 0.2, 1, 0.2)
+			else
+				local endsBy = AM.AuctionEndsBy(item)
+				if endsBy and endsBy < time() then
+					GameTooltip:AddLine("Ended: sold or returned (open the mailbox to check)", 1, 0.5, 0.25)
+				elseif item.ahEnds then
+					GameTooltip:AddLine("Ends in " .. AM.FormatDuration(item.ahEnds - time()), 1, 0.82, 0)
+				elseif item.ahBand and AM.AUCTION_BAND_LABEL[item.ahBand] then
+					GameTooltip:AddLine("Time left: " .. AM.AUCTION_BAND_LABEL[item.ahBand]
+						.. " |cff808080(seen " .. AM.FormatAgo(item.ahSeen) .. ")|r", 1, 0.82, 0)
+				end
+			end
+			if item.buyout and item.buyout > 0 then GameTooltip:AddDoubleLine("Buyout", AM.FormatGold(item.buyout), 1, 0.82, 0, 1, 1, 1) end
+			if item.bid and item.bid > 0 then
+				GameTooltip:AddDoubleLine(item.bidder and ("Bid (" .. item.bidder .. ")") or "Bid", AM.FormatGold(item.bid), 1, 0.82, 0, 1, 1, 1)
+			end
+		elseif item.exp then -- item waiting in the mailbox
+			local left = item.exp - time()
+			GameTooltip:AddLine(" ")
+			if item.sender then GameTooltip:AddLine("Mail from " .. item.sender, 1, 0.82, 0) end
+			GameTooltip:AddLine(left > 0 and ("Expires in " .. AM.FormatDuration(left)) or "Expired",
+				left < 3 * 86400 and 1 or 0.8, left < 3 * 86400 and 0.2 or 0.8, left < 3 * 86400 and 0.2 or 0.8)
+			if item.cod then GameTooltip:AddLine("COD: " .. AM.FormatGold(item.cod), 1, 0.5, 0.25) end
+		end
+		GameTooltip:Show()
+	end)
+	b:SetScript("OnLeave", GameTooltip_Hide)
+	b:SetScript("OnClick", function(self)
+		if self.item and self.item.link and (IsModifiedClick("CHATLINK") or IsModifiedClick("DRESSUP")) then
+			HandleModifiedItemClick(self.item.link)
+		end
+	end)
+	return b
+end
+
+---------------------------------------------------------------------------
+-- Search box
+---------------------------------------------------------------------------
+function AM.CreateSearchBox(parent, width, onChanged)
+	local ok, box = pcall(CreateFrame, "EditBox", nil, parent, "SearchBoxTemplate")
+	if not ok or not box then
+		box = CreateFrame("EditBox", nil, parent, "InputBoxTemplate")
+	end
+	box:SetSize(width, 20)
+	box:SetAutoFocus(false)
+	box:HookScript("OnTextChanged", function(self)
+		onChanged(self:GetText() or "")
+	end)
+	return box
+end
+
+function AM.CreateButton(parent, text, width, onClick)
+	local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+	b:SetSize(width, 22)
+	b:SetText(text)
+	b:SetScript("OnClick", onClick)
+	return b
+end
+
+---------------------------------------------------------------------------
+-- Scrolling page of stacked rows (the About and Settings side pages)
+---------------------------------------------------------------------------
+-- local sp = AM.CreateScrollPage(parent)
+-- sp:Add(region, { gap=, indent=, height=, fill=true })  -- fill: the region's width follows the page
+-- sp:Layout()                                             -- places every row (also done on resize)
+local ScrollPageMixin = {}
+
+function ScrollPageMixin:Add(region, opts)
+	opts = opts or {}
+	region:SetParent(self.content)
+	table.insert(self.rows, { region = region, gap = opts.gap or 6, indent = opts.indent or 0,
+		height = opts.height, fill = opts.fill, shown = opts.shown })
+	return region
+end
+
+function ScrollPageMixin:Layout()
+	local width = math.max(200, self.scroll:GetWidth())
+	self.content:SetWidth(width)
+	local y = -self.padding
+	for _, row in ipairs(self.rows) do
+		local r = row.region
+		local visible = not row.shown or row.shown()
+		r:SetShown(visible)
+		if visible then
+			y = y - row.gap
+			r:ClearAllPoints()
+			r:SetPoint("TOPLEFT", self.content, "TOPLEFT", self.padding + row.indent, y)
+			if row.fill then r:SetWidth(width - 2 * self.padding - row.indent) end
+			local h = row.height or (r.GetStringHeight and r:GetStringHeight()) or r:GetHeight()
+			y = y - h
+		end
+	end
+	self.content:SetHeight(-y + self.padding)
+end
+
+function AM.CreateScrollPage(parent)
+	local ok, scroll = pcall(CreateFrame, "ScrollFrame", nil, parent, "ScrollFrameTemplate")
+	if not ok or not scroll then
+		scroll = CreateFrame("ScrollFrame", nil, parent, "UIPanelScrollFrameTemplate")
+	end
+	scroll:SetPoint("TOPLEFT", 4, -4)
+	scroll:SetPoint("BOTTOMRIGHT", -26, 4) -- the scroll bar sits on the right
+	local content = CreateFrame("Frame", nil, scroll)
+	content:SetSize(400, 400)
+	scroll:SetScrollChild(content)
+
+	local sp = Mixin({ scroll = scroll, content = content, rows = {}, padding = 16 }, ScrollPageMixin)
+	scroll:SetScript("OnSizeChanged", function() sp:Layout() end)
+	return sp
+end
+
+-- Wrapped text for a scroll page
+function AM.CreateParagraph(template, text, r, g, b)
+	local fs = UIParent:CreateFontString(nil, "OVERLAY", template or "GameFontHighlight")
+	fs:SetJustifyH("LEFT")
+	fs:SetWordWrap(true)
+	if fs.SetNonSpaceWrap then fs:SetNonSpaceWrap(true) end
+	fs:SetText(text or "")
+	if r then fs:SetTextColor(r, g, b) end
+	return fs
+end
+
+---------------------------------------------------------------------------
+-- Character name cell: the name, with the guild and rank underneath
+-- (Characters and Professions tabs, which use AM.CHAR_ROW_HEIGHT rows)
+---------------------------------------------------------------------------
+AM.CHAR_ROW_HEIGHT = 32
+
+function AM.CreateNameCell(row)
+	local f = CreateFrame("Frame", nil, row)
+	f:SetHeight(AM.CHAR_ROW_HEIGHT - 4)
+	f.name = AM.CreateText(f, "GameFontHighlightSmall", "LEFT")
+	f.guild = AM.CreateText(f, "GameFontDisableSmall", "LEFT")
+	f.guild:SetPoint("TOPLEFT", f.name, "BOTTOMLEFT", 0, -2)
+	f.guild:SetPoint("RIGHT", f, "RIGHT")
+	return f
+end
+
+function AM.LayoutNameCell(f, width)
+	f:SetWidth(math.max(10, width - 6))
+	f.name:SetWidth(math.max(10, width - 6))
+end
+
+-- Fills the cell; the logged-in character gets a green dot after its name
+function AM.FillNameCell(f, c)
+	local name = AM.ColoredName(c)
+	if AM:IsCurrent(c) then name = name .. " |cff20ff20•|r" end
+	f.name:SetText(name)
+	f.name:ClearAllPoints()
+	if c.guild then
+		f.guild:SetText("|cff40c040<" .. c.guild .. ">|r" .. (c.guildRank and ("  |cff9d9d9d" .. c.guildRank .. "|r") or ""))
+		f.guild:Show()
+		f.name:SetPoint("TOPLEFT", 0, -1)
+	else
+		f.guild:Hide()
+		f.name:SetPoint("LEFT", 0, 0)
+	end
+end
+
+---------------------------------------------------------------------------
+-- Side tab on a window's right edge, drawn like the game's (LargeSideTabButtonTemplate:
+-- profession window, Character window). onClick runs on a left click.
+---------------------------------------------------------------------------
+function AM.CreateSideTab(parent, icon, label, onClick)
+	local tab = CreateFrame("Frame", nil, parent, "LargeSideTabButtonTemplate")
+	if icon then tab.Icon:SetTexture(icon) end
+	tab:SetFillToInterior(true)
+	tab.tooltipText = label
+	tab:SetCustomOnMouseUpHandler(function(_, button, upInside)
+		if button == "LeftButton" and upInside ~= false then onClick(tab) end
+	end)
+	tab:SetChecked(false)
+	return tab
+end
+
+---------------------------------------------------------------------------
+-- Items per row of the Inventory and Guild Bank grids: as many as fit in the width, but
+-- no more than the "Item columns" option (0 = no limit)
+---------------------------------------------------------------------------
+function AM.ItemsPerRow(width, itemSize, gap)
+	local fit = math.max(1, math.floor((((width and width > 0) and width or 580) - 4 + gap) / (itemSize + gap)))
+	local limit = math.floor((AltMasterDB and AltMasterDB.settings.itemColumns or 0) + 0.5)
+	if limit > 0 then return math.min(fit, limit) end
+	return fit
+end
+
+-- Item grid helpers (Inventory and Guild Bank tabs). Items are { link=, id=, icon=, q=, n= }.
+
+-- Total count of a list of stacks
+function AM.CountItems(items)
+	local n = 0
+	for _, it in ipairs(items) do n = n + (it.n or 1) end
+	return n
+end
+
+-- Best quality first, then by name; bySlot puts equipped items in slot order first
+function AM.SortItems(list, bySlot)
+	table.sort(list, function(a, b)
+		if bySlot and (a.slot or 0) ~= (b.slot or 0) then return (a.slot or 0) < (b.slot or 0) end
+		if (a.q or 0) ~= (b.q or 0) then return (a.q or 0) > (b.q or 0) end
+		return (AM.ItemNameFromLink(a.link) or "") < (AM.ItemNameFromLink(b.link) or "")
+	end)
+	return list
+end
+
+-- Splits items into grid rows of perRow buttons ({ items = { ... } }), appended to rows
+function AM.AddItemRows(rows, items, perRow)
+	local current
+	for i, it in ipairs(items) do
+		if (i - 1) % perRow == 0 then
+			current = { items = {} }
+			table.insert(rows, current)
+		end
+		table.insert(current.items, it)
+	end
+end
+
+-- "Total: 57 items in 6 stacks"
+function AM.TotalText(count, stacks, suffix)
+	return string.format("Total: |cffffffff%s|r %s in |cffffffff%d|r %s%s", AM.FormatNumber(count),
+		count == 1 and "item" or "items", stacks, stacks == 1 and "stack" or "stacks", suffix or "")
+end

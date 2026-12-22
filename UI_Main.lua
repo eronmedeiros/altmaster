@@ -1,0 +1,474 @@
+-- AltMaster: main window with tabs
+local _, AM = ...
+
+AM.panels = {}
+AM.panelOrder = {}
+AM.sidePages = {}
+
+-- Module (Options page) each tab belongs to
+local PANEL_MODULE = { characters = "general", professions = "professions", inventory = "inventory", guild = "inventory" }
+
+-- Registers a bottom tab. def = { key=, label=, create=function(panel), refresh=function(panel) }
+function AM:RegisterPanel(def)
+	def.module = def.module or PANEL_MODULE[def.key]
+	table.insert(self.panelOrder, def)
+	self.panels[def.key] = def
+end
+
+-- Registers a side tab on the right of the window, like the game's profession window
+-- (About, Settings). def = { key=, label=, icon=, create=function(page), refresh=function(page) }
+function AM:RegisterSidePage(def)
+	def.side = true
+	table.insert(self.sidePages, def)
+end
+
+local function PanelEnabled(def)
+	return not def.module or AM:ModuleEnabled(def.module)
+end
+
+-- Shows one page: a bottom tab's panel or a side tab's page
+local function ShowPage(def, index)
+	local f = AM.frame
+	for _, d in ipairs(AM.panelOrder) do d.frame:SetShown(d == def) end
+	for _, d in ipairs(AM.sidePages) do
+		if d.frame then d.frame:SetShown(d == def) end
+		if d.tab then d.tab:SetChecked(d == def) end
+	end
+	if index then
+		PanelTemplates_SetTab(f, index)
+	elseif f.Tabs then
+		-- A side page: no bottom tab is selected
+		f.selectedTab = nil
+		for _, tab in ipairs(f.Tabs) do
+			PanelTemplates_DeselectTab(tab)
+		end
+	end
+	AM.currentPanel = def
+	AM:RefreshUI()
+end
+
+local function SidePage(key)
+	for _, d in ipairs(AM.sidePages) do
+		if d.key == key then return d end
+	end
+end
+
+-- With no index (every module is off) the Settings page is shown
+local function SelectTab(index)
+	if index then
+		ShowPage(AM.panelOrder[index], index)
+	else
+		local settings = SidePage("settings") or AM.sidePages[1]
+		if settings and settings.frame then ShowPage(settings) end
+	end
+end
+
+function AM:ShowSidePage(key)
+	local def = SidePage(key)
+	if not def then return end
+	self:Show()
+	if def.frame then ShowPage(def) end
+end
+
+local function FirstEnabledTab()
+	for i, def in ipairs(AM.panelOrder) do
+		if PanelEnabled(def) then return i end
+	end
+	return nil
+end
+
+-- Shows only the tabs of the modules that are on (called when a module is turned on or off)
+function AM:UpdateTabs()
+	local f = self.frame
+	if not f or not f.Tabs then return end
+	local previous
+	for i, def in ipairs(self.panelOrder) do
+		local tab = f.Tabs[i]
+		local enabled = PanelEnabled(def)
+		tab:SetShown(enabled)
+		if enabled then
+			tab:ClearAllPoints()
+			if previous then
+				tab:SetPoint("TOPLEFT", previous, "TOPRIGHT", 3, 0)
+			else
+				tab:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 12, 2)
+			end
+			previous = tab
+		end
+	end
+	local current = self.currentPanel
+	if not current or (not current.side and not PanelEnabled(current)) then
+		SelectTab(FirstEnabledTab())
+	end
+end
+
+function AM:ShowPanel(key)
+	for i, def in ipairs(self.panelOrder) do
+		if def.key == key then
+			self:Show()
+			if PanelEnabled(def) then
+				SelectTab(i)
+			else
+				AM.Print(def.label .. " is turned off in the options (/am options).")
+			end
+			return
+		end
+	end
+end
+
+-- Window size and position.
+-- Default size: 70% of the screen's width and height. Smallest size: the Inventory tab's top bar must fit.
+-- Default position: where the game opens its own windows (Character, Friends, Spellbook): the
+-- top left corner of the screen, at UIParent's LEFT_OFFSET / TOP_OFFSET.
+-- The size and the position are saved when the player changes them, unless the window is locked.
+local SCREEN_FRACTION = 0.7
+local MIN_W, MIN_H = 880, 400
+
+local function Locked()
+	return AltMasterDB.settings.lockWindow
+end
+
+local function DefaultSize(f)
+	local scale = f:GetScale()
+	return UIParent:GetWidth() * SCREEN_FRACTION / scale, UIParent:GetHeight() * SCREEN_FRACTION / scale
+end
+
+local function SaveSize(f)
+	local s = AltMasterDB.settings
+	s.mainWidth, s.mainHeight = math.floor(f:GetWidth() + 0.5), math.floor(f:GetHeight() + 0.5)
+end
+
+-- Saved in screen units (times the window scale), so a new scale keeps the window in place
+local function SavePosition(f)
+	local s = AltMasterDB.settings
+	local left, top, scale = f:GetLeft(), f:GetTop(), f:GetScale()
+	if left and top then s.mainLeft, s.mainTop = left * scale, top * scale end
+end
+
+-- Applies the saved size and position, or the defaults (also after the scale changes)
+function AM:ApplyMainLayout()
+	local f = self.frame
+	if not f then return end
+	local s = AltMasterDB.settings
+	local scale = f:GetScale()
+	local width, height = DefaultSize(f)
+	-- Never bigger than the screen (a size saved before could be)
+	local screenW, screenH = UIParent:GetWidth() / scale, UIParent:GetHeight() / scale
+	f:SetSize(math.max(MIN_W, math.min(screenW, s.mainWidth or width)), math.max(MIN_H, math.min(screenH, s.mainHeight or height)))
+	f:ClearAllPoints()
+	if s.mainLeft and s.mainTop then
+		f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", s.mainLeft / scale, s.mainTop / scale)
+	else
+		local x = (UIParent:GetAttribute("LEFT_OFFSET") or 16) / scale
+		local y = (UIParent:GetAttribute("TOP_OFFSET") or -104) / scale
+		f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", x, y)
+	end
+end
+
+-- Restores the default size and position (Options page)
+function AM:ResetWindowSize()
+	local s = AltMasterDB.settings
+	s.mainWidth, s.mainHeight, s.mainLeft, s.mainTop = nil, nil, nil, nil
+	if self.frame then
+		self:ApplyMainLayout()
+		self:RefreshUI()
+	end
+end
+
+-- Lock (Options page): a locked window cannot be moved or resized
+function AM:ApplyWindowLock()
+	local f = self.frame
+	if f and f.ResizeGrip then f.ResizeGrip:SetShown(not Locked()) end
+end
+
+-- Resize grip in the bottom right corner (drag to change the window size)
+local function CreateResizeGrip(f)
+	f:SetResizable(true)
+	f:SetResizeBounds(MIN_W, MIN_H, 4000, 3000)
+
+	local grip = CreateFrame("Button", nil, f)
+	grip:SetSize(16, 16)
+	grip:SetPoint("BOTTOMRIGHT", -4, 4)
+	grip:SetFrameLevel(f:GetFrameLevel() + 20)
+	grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+	grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+	grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+	-- Sized by hand from the cursor, not with the game's StartSizing: StartSizing measured from
+	-- the old anchor (the window was just re-anchored) and with the window's scale and the
+	-- screen clamp (which includes the side tabs), so the window jumped to a huge size and then
+	-- shrank as the mouse moved. Here the new size is always the size at the click plus how
+	-- far the cursor moved.
+	local function CursorPosition()
+		local x, y = GetCursorPosition()
+		local scale = f:GetEffectiveScale()
+		return x / scale, y / scale
+	end
+	local function StopSizing()
+		if not grip.sizing then return end
+		grip.sizing = nil
+		grip:SetScript("OnUpdate", nil)
+		SaveSize(f)
+		SavePosition(f)
+		AM:RefreshUI()
+	end
+	grip:SetScript("OnMouseDown", function(_, button)
+		if button ~= "LeftButton" or Locked() then return end
+		local left, top = f:GetLeft(), f:GetTop()
+		if not left or not top then return end
+		-- Keep the top left corner in place: only the right and bottom edges move
+		f:ClearAllPoints()
+		f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+		local x, y = CursorPosition()
+		grip.sizing = { x = x, y = y, width = f:GetWidth(), height = f:GetHeight(), left = left, top = top }
+		grip:SetScript("OnUpdate", function()
+			local start = grip.sizing
+			if not start then return end
+			if not IsMouseButtonDown("LeftButton") then StopSizing() return end
+			local cx, cy = CursorPosition()
+			-- Never past the screen's right or bottom edge (the side tabs stay visible)
+			local screenW = UIParent:GetWidth() * UIParent:GetEffectiveScale() / f:GetEffectiveScale()
+			local tabs = f.sideTabWidth or 0
+			local maxW = math.max(MIN_W, screenW - start.left - tabs)
+			local maxH = math.max(MIN_H, start.top)
+			local width = math.min(maxW, math.max(MIN_W, start.width + (cx - start.x)))
+			local height = math.min(maxH, math.max(MIN_H, start.height - (cy - start.y)))
+			if math.abs(width - f:GetWidth()) >= 0.5 or math.abs(height - f:GetHeight()) >= 0.5 then
+				f:SetSize(width, height)
+			end
+		end)
+	end)
+	grip:SetScript("OnMouseUp", StopSizing)
+	grip:SetScript("OnHide", StopSizing)
+	grip:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:AddLine("Drag to resize the window")
+		GameTooltip:AddLine("Lock the window or restore its default size: Options > AddOns > AltMaster", 0.7, 0.7, 0.7)
+		GameTooltip:Show()
+	end)
+	grip:SetScript("OnLeave", GameTooltip_Hide)
+	f.ResizeGrip = grip
+
+	-- Lists that depend on the width (the inventory grid) follow the new size
+	f:HookScript("OnSizeChanged", function()
+		AM:Debounce("mainResize", 0.15, function() AM:RefreshUI() end)
+	end)
+end
+
+-- A side tab drawn like the game's profession window tabs (LargeSideTabButtonTemplate)
+local function SideTabClicked(def)
+	if def.frame then ShowPage(def) end -- the tab plays the game's tab sound
+end
+
+local function CreateSideTab(f, def, previous)
+	local tab = AM.CreateSideTab(f, def.icon, def.label, function() SideTabClicked(def) end)
+	if previous then
+		tab:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, -2)
+	else
+		tab:SetPoint("TOPLEFT", f, "TOPRIGHT", 0, -60)
+	end
+	return tab
+end
+
+function AM:CreateMainFrame()
+	if self.frame then return self.frame end
+	local f = AM.CreateWindow("AltMasterFrame", MIN_W, MIN_H, "AltMaster", "Interface\\Icons\\INV_Misc_GroupLooking")
+	self.frame = f
+	f:SetDontSavePosition(true) -- AltMaster saves it, not the game's layout cache
+	self:ApplyMainLayout()
+	CreateResizeGrip(f)
+	self:ApplyWindowLock()
+
+	-- Drag the title area to move the window (not while it is locked)
+	f:SetScript("OnDragStart", function(self)
+		if not Locked() then self:StartMoving() end
+	end)
+	f:SetScript("OnDragStop", function(self)
+		self:StopMovingOrSizing()
+		if not Locked() then SavePosition(self) end
+	end)
+
+	f.subtitle = AM.CreateText(f, "GameFontNormalSmall", "RIGHT", 480)
+	f.subtitle:SetPoint("TOPRIGHT", f, "TOPRIGHT", -14, -38)
+
+	f.Tabs = {}
+	for i, def in ipairs(self.panelOrder) do
+		local tab = CreateFrame("Button", "AltMasterFrameTab" .. i, f, "PanelTabButtonTemplate")
+		tab:SetID(i)
+		tab:SetText(def.label)
+		PanelTemplates_TabResize(tab, 0)
+		if i == 1 then
+			tab:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 12, 2)
+		else
+			tab:SetPoint("TOPLEFT", f.Tabs[i - 1], "TOPRIGHT", 3, 0)
+		end
+		tab:SetScript("OnClick", function(self)
+			PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB)
+			SelectTab(self:GetID())
+		end)
+		f.Tabs[i] = tab
+
+		local panel = CreateFrame("Frame", nil, f.Inset)
+		panel:SetPoint("TOPLEFT", 6, -6)
+		panel:SetPoint("BOTTOMRIGHT", -6, 6)
+		panel:Hide()
+		def.frame = panel
+		local ok, err = pcall(def.create, panel)
+		if not ok then
+			def.broken = true
+			geterrorhandler()(err)
+		end
+	end
+	PanelTemplates_SetNumTabs(f, #self.panelOrder)
+
+	-- Side tabs on the right edge (About, Settings) and their pages
+	local previous
+	for _, def in ipairs(self.sidePages) do
+		def.tab = CreateSideTab(f, def, previous)
+		previous = def.tab
+		local page = CreateFrame("Frame", nil, f.Inset)
+		page:SetPoint("TOPLEFT", 6, -6)
+		page:SetPoint("BOTTOMRIGHT", -6, 6)
+		page:Hide()
+		def.frame = page
+		local ok, err = pcall(def.create, page)
+		if not ok then
+			def.broken = true
+			geterrorhandler()(err)
+		end
+	end
+	-- The side tabs stick out of the window: keep them on screen too
+	if previous then
+		f.sideTabWidth = math.floor(previous:GetWidth())
+		f:SetClampRectInsets(0, -f.sideTabWidth, 0, 0)
+	end
+
+	-- Keep the timers up to date while the window is open
+	f:SetScript("OnShow", function()
+		PlaySound(SOUNDKIT.IG_CHARACTER_INFO_OPEN)
+		AM:RefreshUI()
+		f.ticker = C_Timer.NewTicker(30, function() AM:RefreshUI("characters") end)
+	end)
+	f:SetScript("OnHide", function()
+		PlaySound(SOUNDKIT.IG_CHARACTER_INFO_CLOSE)
+		if f.ticker then f.ticker:Cancel(); f.ticker = nil end
+	end)
+
+	SelectTab(FirstEnabledTab())
+	self:UpdateTabs()
+	return f
+end
+
+function AM:Show()
+	self:CreateMainFrame():Show()
+end
+
+-- Tabs the window can open on (Options: "Opening tab")
+AM.START_TABS = {
+	{ key = "characters", label = "Characters" },
+	{ key = "professions", label = "Professions" },
+	{ key = "inventory", label = "Inventory" },
+	{ key = "guild", label = "Guild Bank" },
+	{ key = "about", label = "About AltMaster" },
+	{ key = "settings", label = "Settings" },
+	{ key = "last", label = "Last tab used" },
+}
+
+-- Opens the window on the tab chosen in the options (the first tab that is on when that
+-- tab's module is off)
+function AM:Open()
+	local f = self:CreateMainFrame()
+	local key = AltMasterDB.settings.startTab or "characters"
+	if key ~= "last" then
+		local index
+		for i, def in ipairs(self.panelOrder) do
+			if def.key == key and PanelEnabled(def) then index = i end
+		end
+		if index then
+			SelectTab(index)
+		elseif SidePage(key) and SidePage(key).frame then
+			ShowPage(SidePage(key))
+		elseif not self.panels[key] or not PanelEnabled(self.panels[key]) then
+			SelectTab(FirstEnabledTab())
+		end
+	end
+	f:Show()
+end
+
+function AM:Toggle()
+	local f = self:CreateMainFrame()
+	if f:IsShown() then
+		f:Hide()
+	else
+		self:Open()
+	end
+end
+
+-- Refreshes the visible tab. "only" restricts the refresh to a specific tab.
+function AM:RefreshUI(only)
+	local f = self.frame
+	if not f or not f:IsShown() or not self.currentPanel then return end
+	if only and self.currentPanel.key ~= only then return end
+
+	local total, count = 0, 0
+	for _, c in pairs(AltMasterDB.chars) do
+		total = total + (c.money or 0)
+		count = count + 1
+	end
+	f.subtitle:SetText(string.format("%d characters  ·  Total: %s", count, AM.FormatGold(total)))
+
+	if self.currentPanel.broken or not PanelEnabled(self.currentPanel) then return end
+	local ok, err = pcall(self.currentPanel.refresh, self.currentPanel.frame)
+	if not ok then geterrorhandler()(err) end
+end
+
+---------------------------------------------------------------------------
+-- Slash commands
+---------------------------------------------------------------------------
+SLASH_ALTMASTER1 = "/altmaster"
+SLASH_ALTMASTER2 = "/am"
+SlashCmdList.ALTMASTER = function(msg)
+	msg = (msg or ""):lower():match("^%s*(.-)%s*$")
+	if msg == "minimap" then
+		local s = AltMasterDB.settings.minimap
+		s.hide = not s.hide
+		AM:UpdateMinimapButton()
+		AM.Print(s.hide and "Minimap button hidden." or "Minimap button shown.")
+	elseif msg == "xp" or msg == "chars" then
+		AM:ShowPanel("characters")
+	elseif msg == "prof" or msg == "professions" then
+		AM:ShowPanel("professions")
+	elseif msg == "inv" or msg == "inventory" then
+		AM:ShowPanel("inventory")
+	elseif msg == "guild" or msg == "gbank" then
+		AM:ShowPanel("guild")
+	elseif msg == "options" or msg == "config" then
+		AM:OpenOptions()
+	elseif msg == "help" then
+		AM.Print("/am - toggle the window")
+		AM.Print("/am xp | prof | inv | guild - open a specific tab")
+		AM.Print("/am minimap - show/hide the minimap button")
+		AM.Print("/am options - open AltMaster's options")
+	else
+		AM:Toggle()
+	end
+end
+
+-- Remove a character (right-click in the lists)
+StaticPopupDialogs["ALTMASTER_DELETE_CHAR"] = {
+	text = "Remove %s from AltMaster?\nThe data comes back the next time you log in with this character.",
+	button1 = YES,
+	button2 = NO,
+	OnAccept = function(_, guid) AM:DeleteChar(guid) end,
+	timeout = 0,
+	whileDead = true,
+	hideOnEscape = true,
+}
+
+function AM:ConfirmDelete(char)
+	if self:IsCurrent(char) then
+		AM.Print("You cannot remove the character you are logged in with.")
+		return
+	end
+	local dialog = StaticPopup_Show("ALTMASTER_DELETE_CHAR", AM.ColoredName(char))
+	if dialog then dialog.data = char.guid end
+end

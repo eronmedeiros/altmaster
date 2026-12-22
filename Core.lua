@@ -1,0 +1,363 @@
+-- AltMaster: core (saved variables, events, utilities)
+local ADDON, AM = ...
+_G.AltMaster = AM
+
+AM.version = C_AddOns.GetAddOnMetadata(ADDON, "Version") -- single source: the .toc file
+
+-- Rested XP rules (Classic):
+-- 8 hours in a rested area = 5% of a level; outside a rested area, 1/4 of that.
+-- The cap is 1.5 levels (150% of the current level's XP bar).
+AM.REST_BUBBLE_SECONDS = 8 * 3600
+AM.REST_CAP_LEVELS = 1.5
+AM.REST_OUTSIDE_FACTOR = 0.25
+
+-- Profession skill line IDs
+AM.SKILL = {
+	ALCHEMY = 171, BLACKSMITHING = 164, ENCHANTING = 333, ENGINEERING = 202,
+	LEATHERWORKING = 165, TAILORING = 197, JEWELCRAFTING = 755, INSCRIPTION = 773,
+	COOKING = 185, FIRST_AID = 129, FISHING = 356,
+	HERBALISM = 182, MINING = 186, SKINNING = 393,
+}
+local S = AM.SKILL
+
+-- Gathering professions only show their skill level
+AM.GATHERING = { [S.HERBALISM] = true, [S.MINING] = true, [S.SKINNING] = true, [S.FISHING] = true }
+
+-- Fallback when the client gives no skill line ID: match localized names (enUS / ptBR)
+AM.PROFESSION_NAMES = {
+	["Herbalism"] = S.HERBALISM, ["Herborismo"] = S.HERBALISM,
+	["Mining"] = S.MINING, ["Mineração"] = S.MINING,
+	["Skinning"] = S.SKINNING, ["Esfolamento"] = S.SKINNING,
+	["Fishing"] = S.FISHING, ["Pesca"] = S.FISHING,
+	["Cooking"] = S.COOKING, ["Culinária"] = S.COOKING,
+	["First Aid"] = S.FIRST_AID, ["Primeiros Socorros"] = S.FIRST_AID,
+}
+
+-- Recipe item subclass (Enum.ItemRecipeSubclass) -> profession skill line
+AM.RECIPE_SUBCLASS_SKILL = {
+	[1] = S.LEATHERWORKING, [2] = S.TAILORING, [3] = S.ENGINEERING, [4] = S.BLACKSMITHING,
+	[5] = S.COOKING, [6] = S.ALCHEMY, [7] = S.FIRST_AID, [8] = S.ENCHANTING,
+	[9] = S.FISHING, [10] = S.JEWELCRAFTING, [11] = S.INSCRIPTION,
+}
+
+---------------------------------------------------------------------------
+-- Events
+---------------------------------------------------------------------------
+local eventFrame = CreateFrame("Frame")
+local handlers = {}
+
+function AM:On(event, fn)
+	-- Events that do not exist in this client version are silently ignored
+	if not handlers[event] then
+		if not pcall(eventFrame.RegisterEvent, eventFrame, event) then return end
+		handlers[event] = {}
+	end
+	table.insert(handlers[event], fn)
+end
+
+eventFrame:SetScript("OnEvent", function(_, event, ...)
+	local list = handlers[event]
+	if not list then return end
+	for _, fn in ipairs(list) do
+		local ok, err = pcall(fn, event, ...)
+		if not ok then
+			geterrorhandler()(err)
+		end
+	end
+end)
+
+-- Runs fn once after "delay" seconds, collapsing repeated calls with the same key.
+local pending = {}
+function AM:Debounce(key, delay, fn)
+	if pending[key] then return end
+	pending[key] = true
+	C_Timer.After(delay, function()
+		pending[key] = nil
+		local ok, err = pcall(fn)
+		if not ok then geterrorhandler()(err) end
+	end)
+end
+
+---------------------------------------------------------------------------
+-- Saved variables
+---------------------------------------------------------------------------
+local DEFAULTS = {
+	chars = {},
+	guilds = {}, -- guild banks (Scanner.lua)
+	talentTrees = {}, -- talent tree layouts per class (Scanner.lua)
+	settings = {
+		minimap = { angle = 215, hide = false },
+		-- Options page (Options.lua)
+		scale = 1,                   -- AltMaster windows
+		floatButton = { show = false, size = 40, locked = false }, -- floating button to open AltMaster (Shortcuts.lua)
+		startTab = "characters",    -- tab shown when AltMaster is opened ("last": the last one used)
+		lockWindow = false,          -- main window: locked where the player left it (no moving, no resizing)
+		tooltipOwners = true,        -- item tooltips: count on each alt
+		tooltipRecipes = true,       -- recipe tooltips: status on each alt
+		inventorySections = true,    -- Inventory tab: one section per location
+		itemColumns = 0,             -- Inventory and Guild Bank tabs: most items per row (0 = as many as fit)
+		inventorySplit = { bags = false, bank = false, mail = false }, -- sections split per bag/letter
+		guildSections = true,        -- Guild tab: one section per guild bank tab
+		nativeOtherReagents = true,  -- "Reagents from Other Characters" in the game's profession window
+		reagentsIncludeMail = true,  -- count mail in that list
+		mapShowPins = true,          -- world map: faces shown (left-click on the map button)
+		mapHidden = {},              -- world map: [guid] = true for characters whose icon is hidden (WorldMap.lua)
+		-- Modules the player can turn off (Options page). A module that is off records nothing
+		-- and its tabs and tooltip lines are hidden; data recorded before is kept.
+		modules = {
+			general = true,      -- XP, rested XP, gold, location, talents, Legacy, transmog, world map
+			professions = true,  -- profession levels, recipes, profession windows, recipe tooltips
+			inventory = true,    -- bags, bank, equipment, mail, auctions, guild bank, item count tooltips
+		},
+	},
+}
+
+local function ApplyDefaults(dst, src)
+	for k, v in pairs(src) do
+		if type(v) == "table" then
+			if type(dst[k]) ~= "table" then dst[k] = {} end
+			ApplyDefaults(dst[k], v)
+		elseif dst[k] == nil then
+			dst[k] = v
+		end
+	end
+end
+
+---------------------------------------------------------------------------
+-- Modules
+---------------------------------------------------------------------------
+function AM:ModuleEnabled(key)
+	local modules = AltMasterDB and AltMasterDB.settings and AltMasterDB.settings.modules
+	return not modules or modules[key] ~= false
+end
+
+-- Called by the Options page after a module is turned on or off
+function AM:OnModuleChanged(key)
+	local on = self:ModuleEnabled(key)
+	if on and self.playerGUID and self:GetChar() then
+		-- Record now what can be read without visiting anything
+		if key == "general" then
+			self:ScanBasics(); self:ScanXP(); self:ScanPosition(); self:ScanTalents()
+		elseif key == "professions" then
+			self:ScanProfessions()
+		elseif key == "inventory" then
+			self:ScanBags(); self:ScanEquipment()
+		end
+	end
+	if self.InvalidateItemIndex then self:InvalidateItemIndex() end
+	if self.UpdateTabs then self:UpdateTabs() end
+	if self.RefreshReagentSections then self:RefreshReagentSections() end
+	if self.UpdateWorldMap then self:UpdateWorldMap() end
+	self:RefreshUI()
+end
+
+function AM:GetChar(guid)
+	return AltMasterDB.chars[guid or self.playerGUID]
+end
+
+function AM:IsCurrent(char)
+	return char and char.guid == self.playerGUID
+end
+
+function AM:IterateChars()
+	local list = {}
+	for _, c in pairs(AltMasterDB.chars) do
+		table.insert(list, c)
+	end
+	return list
+end
+
+function AM:DeleteChar(guid)
+	if guid == self.playerGUID then return end
+	AltMasterDB.chars[guid] = nil
+	self:InvalidateItemIndex()
+	self:RefreshUI()
+end
+
+AM:On("ADDON_LOADED", function(_, name)
+	if name ~= ADDON then return end
+	AltMasterDB = AltMasterDB or {}
+	ApplyDefaults(AltMasterDB, DEFAULTS)
+end)
+
+AM:On("PLAYER_LOGIN", function()
+	AM.playerGUID = UnitGUID("player")
+	if AM.OnLogin then AM:OnLogin() end
+	if AM.CreateMinimapButton then AM:CreateMinimapButton() end
+end)
+
+---------------------------------------------------------------------------
+-- Utilities
+---------------------------------------------------------------------------
+function AM.FormatDuration(seconds)
+	seconds = math.max(0, math.floor(seconds or 0))
+	local d = math.floor(seconds / 86400)
+	local h = math.floor((seconds % 86400) / 3600)
+	local m = math.floor((seconds % 3600) / 60)
+	if d > 0 then
+		return string.format("%dd %dh", d, h)
+	elseif h > 0 then
+		return string.format("%dh %02dm", h, m)
+	else
+		return string.format("%dm", m)
+	end
+end
+
+function AM.FormatAgo(timestamp)
+	if not timestamp then return "?" end
+	local diff = time() - timestamp
+	if diff < 60 then return "just now" end
+	return AM.FormatDuration(diff) .. " ago"
+end
+
+-- Always shows gold, silver and copper: "1,234g 05s 09c" (with coin icons)
+local GOLD = "|TInterface\\MoneyFrame\\UI-GoldIcon:12:12:2:0|t"
+local SILVER = "|TInterface\\MoneyFrame\\UI-SilverIcon:12:12:2:0|t"
+local COPPER = "|TInterface\\MoneyFrame\\UI-CopperIcon:12:12:2:0|t"
+function AM.FormatGold(copper)
+	copper = math.floor(copper or 0)
+	local g = math.floor(copper / 10000)
+	local s = math.floor((copper % 10000) / 100)
+	local c = copper % 100
+	return string.format("%s%s %02d%s %02d%s", AM.FormatNumber(g), GOLD, s, SILVER, c, COPPER)
+end
+
+-- Time since last login: months, days, hours and minutes ("2mo 3d 4h 15m").
+-- Leading zero units are omitted; a month is counted as 30 days.
+function AM.FormatLastSeen(seconds)
+	seconds = math.max(0, math.floor(seconds or 0))
+	local mo = math.floor(seconds / (30 * 86400))
+	local d = math.floor((seconds % (30 * 86400)) / 86400)
+	local h = math.floor((seconds % 86400) / 3600)
+	local m = math.floor((seconds % 3600) / 60)
+	if mo > 0 then
+		return string.format("%dmo %dd %dh %dm", mo, d, h, m)
+	elseif d > 0 then
+		return string.format("%dd %dh %dm", d, h, m)
+	elseif h > 0 then
+		return string.format("%dh %dm", h, m)
+	end
+	return string.format("%dm", m)
+end
+
+function AM.FormatNumber(n)
+	return BreakUpLargeNumbers(math.floor(n or 0))
+end
+
+function AM.ClassColor(classFile)
+	local c = classFile and C_ClassColor.GetClassColor(classFile)
+	if c then return c.r, c.g, c.b end
+	return 1, 1, 1
+end
+
+function AM.ColoredName(char)
+	local r, g, b = AM.ClassColor(char.class)
+	return string.format("|cff%02x%02x%02x%s|r", r * 255, g * 255, b * 255, char.name or "?")
+end
+
+function AM.SetClassIcon(texture, classFile)
+	local coords = CLASS_ICON_TCOORDS[classFile or ""]
+	if coords then
+		texture:SetTexture("Interface\\GLUES\\CHARACTERCREATE\\UI-CHARACTERCREATE-CLASSES")
+		texture:SetTexCoord(unpack(coords))
+	else
+		texture:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
+		texture:SetTexCoord(0, 1, 0, 1)
+	end
+end
+
+-- Mail expiration warning: red under 3 days, yellow up to 14 days, green after that
+local MAIL_RED, MAIL_YELLOW = 3 * 86400, 14 * 86400
+local MAIL_DOTS = {
+	red = "Interface\\COMMON\\Indicator-Red",
+	yellow = "Interface\\COMMON\\Indicator-Yellow",
+	green = "Interface\\COMMON\\Indicator-Green",
+}
+local MAIL_COLORS = { red = "|cffff3030", yellow = "|cffffd100", green = "|cff20ff20" }
+
+function AM.MailExpiryLevel(secondsLeft)
+	if not secondsLeft then return nil end
+	if secondsLeft < MAIL_RED then return "red" end
+	if secondsLeft <= MAIL_YELLOW then return "yellow" end
+	return "green"
+end
+
+function AM.MailExpiryColor(secondsLeft)
+	return MAIL_COLORS[AM.MailExpiryLevel(secondsLeft) or "green"]
+end
+
+-- Colored dot for the character's mail that expires first (nil when there is no mail)
+function AM.MailExpiryDot(c, size)
+	if not c.mailScanned or (c.mailLetters or 0) == 0 or not c.mailExpires then return nil end
+	local level = AM.MailExpiryLevel(c.mailExpires - time())
+	return string.format("|T%s:%d:%d|t", MAIL_DOTS[level], size or 14, size or 14), level
+end
+
+function AM.ItemNameFromLink(link)
+	return link and link:match("%[(.-)%]")
+end
+
+-- Item name/link/quality/icon by ID. Items not in the client cache yet are requested,
+-- and AM:OnItemInfoReceived() is called when they arrive.
+function AM.ItemInfo(itemID)
+	if not itemID or itemID <= 0 then return nil end
+	local name, link, quality, _, _, _, _, _, _, icon = C_Item.GetItemInfo(itemID)
+	if not icon then icon = C_Item.GetItemIconByID(itemID) end
+	if not name then C_Item.RequestLoadItemDataByID(itemID) end
+	return name, link, quality, icon
+end
+
+AM:On("GET_ITEM_INFO_RECEIVED", function()
+	if AM.OnItemInfoReceived then
+		AM:Debounce("iteminfo", 0.3, function() AM:OnItemInfoReceived() end)
+	end
+end)
+
+function AM.Print(msg)
+	print("|cff33ff99AltMaster|r: " .. tostring(msg))
+end
+
+---------------------------------------------------------------------------
+-- Rested XP
+---------------------------------------------------------------------------
+-- Returns the rested state of a character, projected to "now".
+function AM:GetRestInfo(char)
+	local info = {}
+	local maxLevel = AltMasterDB.maxLevel or 60
+	if (char.level or 0) >= maxLevel then
+		info.maxLevel = true
+		return info
+	end
+	if not char.xpMax or char.xpMax <= 0 then
+		info.noData = true   -- not scanned yet (or corrupted by an older version)
+		return info
+	end
+
+	local cap = char.xpMax * AM.REST_CAP_LEVELS
+	local bubble = char.xpMax * 0.05
+	local fullRate = bubble / AM.REST_BUBBLE_SECONDS -- XP per second while in a rested area
+
+	local rested, resting
+	if self:IsCurrent(char) then
+		rested = GetXPExhaustion() or 0
+		resting = IsResting() and true or false
+	else
+		rested = char.restXP or 0
+		resting = char.isResting and true or false
+		local elapsed = math.max(0, time() - (char.xpScanned or char.lastSeen or time()))
+		rested = rested + elapsed * fullRate * (resting and 1 or AM.REST_OUTSIDE_FACTOR)
+	end
+	if rested > cap then rested = cap end
+
+	local rate = fullRate * (resting and 1 or AM.REST_OUTSIDE_FACTOR)
+	local remaining = cap - rested
+
+	info.rested = rested
+	info.cap = cap
+	info.pct = rested / cap                -- 0..1 of the rested cap
+	info.levelPct = rested / char.xpMax    -- in "levels" (0..1.5)
+	info.resting = resting
+	info.full = remaining <= 0.5
+	info.timeToFull = info.full and 0 or (remaining / rate)
+	return info
+end

@@ -1,0 +1,31 @@
+## Interface: 16001
+## Title: AltMaster
+## Notes: Manage all your characters: experience and rested XP, professions, bags, bank, auctions and guild bank.
+## Version: 1.0.0
+## IconTexture: Interface\Icons\INV_Misc_GroupLooking
+## SavedVariables: AltMasterDB
+## OptionalDeps: Auctionator
+
+Core.lua
+Scanner.lua
+CharacterData.lua
+Tooltip.lua
+Widgets.lua
+ReagentSection.lua
+UI_Main.lua
+UI_Characters.lua
+UI_Professions.lua
+UI_ProfessionWindow.lua
+UI_CharacterWindow.lua
+UI_CharacterTabs.lua
+UI_TalentWindow.lua
+UI_LegacyWindow.lua
+UI_Inventory.lua
+UI_Guild.lua
+WorldMap.lua
+WorldMap.xml
+Minimap.lua
+Shortcuts.lua
+Options.lua
+UI_About.lua
+UI_Settings.lua
