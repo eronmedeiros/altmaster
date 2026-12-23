@@ -95,6 +95,11 @@ ESC closes one window at a time: the profession window first, then the AltMaster
 - Opened from the Legacy column of the Characters tab, or with the **Legacy** button of the Talents window. A read-only copy of the game's Legacy Tree page: same size and art, the Professions, Adventure and Progression cards on the left (click one to show it), the Legacy Points bar with the Legacy level shield on top, the selected tree's big icon with the points spent in it, and its talents with their rank (`rank/max`) and arrows, colored like the Talents window. When Legacy Points are waiting to be spent, the points bar glows and says how many.
 - Recorded at login and whenever talents change, like the class talents.
 
+### Respec cost
+- The bottom line of the Talents and Legacy windows, and the **Respec** columns next to Talents and Legacy in the Characters tab, show the gold the next respec will cost.
+- `~` marks an estimate: the game only tells the price at the class trainer. When the trainer asks to confirm a respec, AltMaster records the real price, even if you cancel. After you pay for one, it estimates the next price.
+- Estimates use prices reported by players, not published by Blizzard: talents 1g, 5g, 10g and up to 50g, one step less per week without a respec; Legacy 10g, 20g, 40g (`+` = may be higher), with no known price drop. A character that already had a respec before this was recorded starts at the first price until it visits the trainer.
+
 ### Character Info window
 - **One window per character**: opening another character opens a second window (a little below and to the right of the last one) instead of replacing the first, so characters can be compared side by side. Opening a character whose window is already open brings it to the front. Each window keeps its own selected tab and open/closed categories; ESC closes them one at a time before the main window.
 - Opened by right-clicking a character in the Inventory tab. The game's Character window only shows the logged-in character, so AltMaster rebuilds it from the saved equipment, following the game's Forever Character window: same size and art, race background, gear slots in the game's places (left, right and weapons at the bottom) with item tooltips (shift-click links the item).
@@ -127,7 +132,7 @@ Options > AddOns > **AltMaster** (or `/am options`), or the **Settings** side ta
 | Shortcuts | Lock button position | off |
 | Shortcuts | Key to open AltMaster | none |
 | General module | **Enable General module** | on |
-| General module | Show experience, location, gold, mail, talents, Legacy points, transmog, last login (Characters tab columns, one option each) | on |
+| General module | Show experience, location, gold, mail, talents, Legacy points, respec cost, transmog, last login (Characters tab columns, one option each) | on |
 | Professions module | **Enable Professions module** | on |
 | Professions module | Show recipe status for alts (recipe tooltips) | on |
 | Professions module | Reagents from Other Characters in the game's profession window | on |
@@ -180,6 +185,7 @@ Data is saved per character when you play it:
 | Auctions | When you open the auction house; sold/returned ones are also removed when their letter is seen in the mailbox |
 | Guild bank | When you open the guild bank (every tab the character can view) |
 | Talents, Legacy trees | Login and whenever talents or the active specialization change |
+| Respec cost | When the class trainer asks to confirm a talent or Legacy respec (it can be canceled), and when a respec is paid |
 
 ## Limitations
 
@@ -215,6 +221,7 @@ Data is saved per character when you play it:
 | `Windows/CharacterWindow.lua` | Character Info window (equipped items) for any character, modeled on the game's Forever Character window |
 | `Windows/CharacterTabs.lua` | The Character Info window's side tabs (Reputation, Skills, PvP, Currency, Statistics) and its Stats / Equipment Manager tabs |
 | `Windows/TalentWindow.lua` | Talents window (read-only copy of the game's) |
+| `Core/Respec.lua` | Price of the next talent and Legacy respec |
 | `Windows/LegacyWindow.lua` | Legacy window (Legacy Points trees, read-only) |
 | **Integrations/** | **Additions to the game's own UI** |
 | `Integrations/Tooltip.lua` | Item tooltip additions (owner counts, recipe status) |

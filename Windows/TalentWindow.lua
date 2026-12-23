@@ -407,7 +407,7 @@ function AM:TalentWindowRefresh()
 	tf.export = spec.export
 	tf.ExportButton:SetShown(spec.export ~= nil)
 	local status = AM:IsCurrent(c) and "|cff20ff20Online|r" or ("Recorded " .. AM.FormatAgo(talents.scanned))
-	tf.Status:SetText(string.format("%s   ·   %d points spent   ·   %s", AM.ColoredName(c), spec.total or 0, status))
+	tf.Status:SetText(string.format("%s   ·   %d points spent   ·   %s", AM.ColoredName(c), spec.total or 0, status) .. AM.RespecStatus(c, "talents"))
 end
 
 -- Shared with the Legacy window (Windows/LegacyWindow.lua)

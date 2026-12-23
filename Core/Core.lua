@@ -91,7 +91,7 @@ local DEFAULTS = {
 		-- Options page (Core/Options.lua)
 		-- Characters tab: information shown (General module options)
 		characterColumns = { experience = true, location = true, gold = true, lastSeen = true,
-			mail = true, talents = true, legacy = true, transmog = true },
+			mail = true, talents = true, legacy = true, respec = true, transmog = true },
 		-- Scale of each kind of window (UI/Widgets.lua, AM.WindowScale)
 		scales = { main = 1, profession = 1, character = 1, talents = 1, legacy = 1 },
 		floatButton = { show = false, size = 40, locked = false }, -- floating button to open AltMaster (Integrations/Shortcuts.lua)
@@ -250,6 +250,17 @@ function AM.FormatGold(copper)
 	local s = math.floor((copper % 10000) / 100)
 	local c = copper % 100
 	return string.format("%s%s %02d%s %02d%s", AM.FormatNumber(g), GOLD, s, SILVER, c, COPPER)
+end
+
+-- Only the coins that are not zero: "5g", "1g 50s" (with coin icons)
+function AM.FormatGoldShort(copper)
+	copper = math.floor(copper or 0)
+	local parts = {}
+	local g, s, c = math.floor(copper / 10000), math.floor((copper % 10000) / 100), copper % 100
+	if g > 0 or copper == 0 then table.insert(parts, AM.FormatNumber(g) .. GOLD) end
+	if s > 0 then table.insert(parts, s .. SILVER) end
+	if c > 0 then table.insert(parts, c .. COPPER) end
+	return table.concat(parts, " ")
 end
 
 -- Time since last login: months, days, hours and minutes ("2mo 3d 4h 15m").

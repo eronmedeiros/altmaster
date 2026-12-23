@@ -127,6 +127,7 @@ AM.OPTION_SECTIONS = {
 		ColumnOption("mail", "Show mail", "the Mail column (letters waiting and when the first one expires)"),
 		ColumnOption("talents", "Show talents", "the Talents column (points per talent tree)"),
 		ColumnOption("legacy", "Show Legacy points", "the Legacy column (Legacy points per tree, and points waiting to be spent)"),
+		ColumnOption("respec", "Show respec cost", "the Respec columns next to Talents and Legacy (gold the next respec will cost)"),
 		ColumnOption("transmog", "Show transmog", "the Transmog column"),
 		ColumnOption("lastSeen", "Show last login", "the Last login column"),
 	} },

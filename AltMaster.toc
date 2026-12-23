@@ -13,6 +13,7 @@
 Core\Core.lua
 Core\Scanner.lua
 Core\CharacterData.lua
+Core\Respec.lua
 Integrations\Tooltip.lua
 UI\Widgets.lua
 Windows\ReagentSection.lua

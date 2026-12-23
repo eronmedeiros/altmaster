@@ -267,7 +267,7 @@ function AM:LegacyWindowRefresh()
 	end
 
 	local status = AM:IsCurrent(c) and "|cff20ff20Online|r" or ("Recorded " .. AM.FormatAgo(legacy.scanned))
-	panel.Status:SetText(string.format("%s   ·   %d Legacy Points spent   ·   %s", AM.ColoredName(c), legacy.spent or 0, status))
+	panel.Status:SetText(string.format("%s   ·   %d Legacy Points spent   ·   %s", AM.ColoredName(c), legacy.spent or 0, status) .. AM.RespecStatus(c, "legacy"))
 end
 
 function AM:ShowLegacyWindow(char)

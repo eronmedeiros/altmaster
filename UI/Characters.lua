@@ -119,6 +119,36 @@ local function CreateTalentCell(row)
 	return b
 end
 
+-- Respec cell: gold the next respec costs ("~" = estimate); click opens the window it belongs to
+local function RespecColumn(kind, title, open)
+	return { key = kind .. "Respec", label = "Respec", title = title, width = 58, minWidth = 40, justify = "CENTER", descFirst = true,
+		shown = function() return Option(kind)() and Option("respec")() end,
+		value = function(e) return (AM.RespecCost(e.char, kind)) end,
+		create = function(row)
+			local b = CreateFrame("Button", nil, row)
+			b:SetHeight(22)
+			b.text = AM.CreateText(b, "GameFontHighlightSmall", "CENTER")
+			b.text:SetAllPoints()
+			local hl = b:CreateTexture(nil, "HIGHLIGHT")
+			hl:SetAllPoints()
+			hl:SetColorTexture(1, 1, 1, 0.08)
+			function b:SetChar(c)
+				self.char = c
+				self.text:SetText(AM.RespecText(c, kind) or "|cff808080-|r")
+			end
+			b:SetScript("OnClick", function(self) open(self.char) end)
+			b:SetScript("OnEnter", function(self)
+				GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+				GameTooltip:AddLine(title)
+				AM.AddRespecTooltip(GameTooltip, self.char, kind)
+				GameTooltip:Show()
+			end)
+			b:SetScript("OnLeave", GameTooltip_Hide)
+			return b
+		end,
+		layout = function(cell, width) cell:SetWidth(math.max(20, width - 6)) end }
+end
+
 -- A checkbox that only shows a value (cannot be clicked)
 local function CreateReadOnlyCheck(row)
 	local f = CreateFrame("Frame", nil, row)
@@ -185,11 +215,13 @@ local COLS = {
 		end,
 		create = CreateTalentCell,
 		layout = function(cell, width) cell:SetWidth(math.max(20, width - 6)) end },
+	RespecColumn("talents", "Talent respec cost", function(c) AM:ShowTalentWindow(c) end),
 	-- Legacy: points spent per tree ("12/5/0") and points waiting to be spent; click opens the Legacy window
 	{ key = "legacy", label = "Legacy", shown = Option("legacy"), width = 90, minWidth = 50, justify = "CENTER", descFirst = true,
 		value = function(e) return e.char.legacy and e.char.legacy.spent or nil end,
 		create = CreateLegacyCell,
 		layout = function(cell, width) cell:SetWidth(math.max(20, width - 6)) end },
+	RespecColumn("legacy", "Legacy respec cost", function(c) AM:ShowLegacyWindow(c) end),
 	-- Read-only: recorded by the character itself (transmog NPC)
 	{ key = "transmog", label = "Transmog", shown = Option("transmog"), width = 62, minWidth = 40, justify = "CENTER", descFirst = true,
 		value = function(e)
@@ -332,6 +364,8 @@ local function FillRow(row, entry)
 	cells.transmog:SetValue(c.transmogEnabled)
 	cells.talents:SetChar(c)
 	cells.legacy:SetChar(c)
+	cells.talentsRespec:SetChar(c)
+	cells.legacyRespec:SetChar(c)
 	local dot = AM.MailExpiryDot(c, 12)
 	if dot then
 		cells.mail:SetText(dot .. " " .. AM.MailExpiryColor(c.mailExpires - time()) .. c.mailLetters .. "|r")

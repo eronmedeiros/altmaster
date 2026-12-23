@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Respec cost**: the Talents and Legacy windows show how much gold the next respec will cost, and the Characters tab has a Respec column next to each of them (can be hidden in the options). Prices start as an estimate (`~`) and are corrected with the real price when the class trainer asks to confirm a respec.
+
 ## 1.0.1 - 2026-12-22
 
 - **Mail**: an arrow in the "To:" box of the Send Mail tab lists your other characters of the same realm and faction, the last one you mailed first.

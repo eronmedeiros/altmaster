@@ -304,7 +304,7 @@ function AM.CreateTable(parent, def)
 
 	local function HeaderTooltip(self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
-		GameTooltip:AddLine(self.col.label)
+		GameTooltip:AddLine(self.col.title or self.col.label)
 		if self.col.value then GameTooltip:AddLine("Click: sort (click again to reverse)", 1, 1, 1) end
 		GameTooltip:AddLine("Drag the column edge: resize", 1, 1, 1)
 		GameTooltip:AddLine("Right-click: default widths and order", 1, 1, 1)
