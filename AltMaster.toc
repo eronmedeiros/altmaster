@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: AltMaster
 ## Notes: Manage all your characters: experience and rested XP, professions, bags, bank, auctions and guild bank.
-## Version: 1.0.1
+## Version: 1.0.2
 ## Author: Eron Medeiros
 ## X-License: MIT
 ## X-Website: https://github.com/eronmedeiros/altmaster
