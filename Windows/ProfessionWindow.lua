@@ -9,7 +9,7 @@
 --     Slots), collapsible categories/sub-categories, skill-up icons, [N] craftable count
 --   * recipe form: circular output icon, name, description, reagents in two columns as
 --     "have/need Name", then the same list counted over every saved character
---     ("Reagents from Other Characters", ReagentSection.lua)
+--     ("Reagents from Other Characters", Windows/ReagentSection.lua)
 -- The list rows, output button and rank bar are the game's own templates
 -- (Blizzard_ProfessionsTemplates, loaded on demand).
 local _, AM = ...
@@ -792,7 +792,7 @@ AM:On("PLAYER_LOGIN", function()
 	end
 end)
 
--- Item names arrive asynchronously the first time they are seen (Core.lua)
+-- Item names arrive asynchronously the first time they are seen (Core/Core.lua)
 function AM:OnItemInfoReceived()
 	self:RefreshReagentSections()
 	if self.CharacterWindowRefresh then self:CharacterWindowRefresh() end

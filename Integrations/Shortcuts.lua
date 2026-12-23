@@ -48,7 +48,7 @@ local function CreateFloatingButton()
 	b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	b:RegisterForDrag("LeftButton")
 
-	-- Round icon in a gold ring: the same art and layout as the minimap button (Minimap.lua)
+	-- Round icon in a gold ring: the same art and layout as the minimap button (Integrations/Minimap.lua)
 	local background = b:CreateTexture(nil, "BACKGROUND")
 	background:SetSize(20, 20)
 	background:SetTexture("Interface\\Minimap\\UI-Minimap-Background")

@@ -39,7 +39,7 @@ end
 
 local COLS = {
 	{ key = "name", label = "Character", width = 130, value = function(e) return e.char.name end,
-		-- Name, with the guild and rank underneath, like the Characters tab (Widgets.lua)
+		-- Name, with the guild and rank underneath, like the Characters tab (UI/Widgets.lua)
 		create = AM.CreateNameCell,
 		layout = AM.LayoutNameCell },
 	{ key = "level", label = "Lvl", width = 34, minWidth = 28, justify = "CENTER", descFirst = true,

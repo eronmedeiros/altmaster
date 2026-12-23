@@ -21,7 +21,7 @@ local TREES = {
 }
 
 local SetAtlasOr = AM.SetAtlasOr
-local function UI() return AM.TalentUI end -- UI_TalentWindow.lua, loaded after this file
+local function UI() return AM.TalentUI end -- Windows/TalentWindow.lua, loaded after this file
 
 -- Round icon with a ring (like the game's RingedMaskedButtonTemplate)
 local function CreateRingedIcon(parent, size, ringAtlas, ringSize)

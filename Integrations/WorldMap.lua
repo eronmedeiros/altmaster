@@ -1,7 +1,7 @@
 -- AltMaster: the other characters' faces on the world map, at the place where each one
--- was last seen (recorded by AM:ScanPosition in Scanner.lua). A round button on the map
+-- was last seen (recorded by AM:ScanPosition in Core/Scanner.lua). A round button on the map
 -- opens a menu to show or hide each character's icon (AltMasterDB.settings.mapHidden).
--- Templates: WorldMap.xml (loaded after this file, so the mixins already exist).
+-- Templates: Integrations/WorldMap.xml (loaded after this file, so the mixins already exist).
 local _, AM = ...
 
 local PIN_TEMPLATE = "AltMasterCharacterPinTemplate"

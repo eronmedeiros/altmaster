@@ -410,7 +410,7 @@ function AM:TalentWindowRefresh()
 	tf.Status:SetText(string.format("%s   ·   %d points spent   ·   %s", AM.ColoredName(c), spec.total or 0, status))
 end
 
--- Shared with the Legacy window (UI_LegacyWindow.lua)
+-- Shared with the Legacy window (Windows/LegacyWindow.lua)
 AM.TalentUI = {
 	CreateTalentButton = CreateTalentButton,
 	ApplyState = ApplyState,

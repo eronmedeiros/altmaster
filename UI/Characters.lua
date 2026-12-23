@@ -4,7 +4,7 @@ local _, AM = ...
 local ICON_W = 24
 local ROW_H = AM.CHAR_ROW_HEIGHT -- two lines: name, then guild and rank
 
--- Column shown only while its General module option is on (Options.lua)
+-- Column shown only while its General module option is on (Core/Options.lua)
 local function Option(key)
 	return function() return AltMasterDB.settings.characterColumns[key] ~= false end
 end
@@ -150,7 +150,7 @@ end
 
 local COLS = {
 	{ key = "name", label = "Character", width = 135, value = function(e) return e.char.name end,
-		-- Name, with the guild and rank underneath (Widgets.lua)
+		-- Name, with the guild and rank underneath (UI/Widgets.lua)
 		create = AM.CreateNameCell,
 		layout = AM.LayoutNameCell },
 	{ key = "level", label = "Lvl", width = 34, minWidth = 28, justify = "CENTER", descFirst = true,

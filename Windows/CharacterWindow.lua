@@ -60,7 +60,7 @@ local function SlotClick(self)
 	if self.amLink and IsModifiedClick() then HandleModifiedItemClick(self.amLink) end
 end
 
--- AltMaster's item button (Widgets.lua): WoW Forever has no "ItemButtonTemplate"
+-- AltMaster's item button (UI/Widgets.lua): WoW Forever has no "ItemButtonTemplate"
 local function CreateSlot(parent, slotName)
 	local b = AM.CreateItemButton(parent, 37)
 	b.amSlotName = slotName
@@ -413,7 +413,7 @@ local function CreateCharacterWindow()
 	f.Stats = stats
 	f.RightPane = right
 
-	-- Side tabs and the list page they show (UI_CharacterTabs.lua)
+	-- Side tabs and the list page they show (Windows/CharacterTabs.lua)
 	AM.CreateCharacterTabs(f)
 
 	-- Only a fully built window is kept for reuse
@@ -522,6 +522,6 @@ function AM:CharacterWindowRefresh(frame)
 		UpdateModel(frame, c)
 	end
 
-	-- Side tabs (UI_CharacterTabs.lua): the recorded stats or equipment sets, or another tab's list
+	-- Side tabs (Windows/CharacterTabs.lua): the recorded stats or equipment sets, or another tab's list
 	AM.RefreshCharacterTab(frame, c, FillStats)
 end

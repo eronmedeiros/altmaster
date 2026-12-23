@@ -61,7 +61,7 @@ function AM:ScanXP()
 end
 
 ---------------------------------------------------------------------------
--- Position on the world map (WorldMap.lua shows it for the other characters)
+-- Position on the world map (Integrations/WorldMap.lua shows it for the other characters)
 ---------------------------------------------------------------------------
 -- Saves the zone map position and the matching world position, so the character
 -- can also be placed on the continent map. Inside instances, or while loading, the

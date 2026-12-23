@@ -134,6 +134,7 @@ Options > AddOns > **AltMaster** (or `/am options`), or the **Settings** side ta
 | Professions module | Count mail in Reagents from Other Characters | on |
 | Inventory module | **Enable Inventory module** | on |
 | Inventory module | Show item counts on alts (item tooltips) | on |
+| Inventory module | Character list in the mailbox (arrow in the "To:" box, last mailed first) | on |
 | Inventory module | Show items in sections (Inventory tab, same as its Sections checkbox) | on |
 | Inventory module | Item columns: most items per row in the Inventory tab (0–30; a wider window shows more, up to this number) | No limit |
 | Guild Bank module | **Enable Guild Bank module** | on |
@@ -191,29 +192,36 @@ Data is saved per character when you play it:
 
 | File | Purpose |
 |---|---|
-| `AltMaster.toc` | Addon manifest |
-| `Core.lua` | Saved variables, event dispatcher, formatting helpers, rested XP math |
-| `Scanner.lua` | Collects character, XP, profession, recipe, bag, bank and equipment data |
-| `Tooltip.lua` | Item tooltip additions (alt counts, recipe status) |
-| `Widgets.lua` | Reusable UI widgets and helpers (windows, scroll list, sortable table, XP bar, item button, search box, side tab, item grid) |
-| `ReagentSection.lua` | Reagent lists drawn like the game's; adds "Reagents from Other Characters" to the game's profession window |
-| `UI_Main.lua` | Main window, tabs and slash commands |
-| `UI_Characters.lua` | Characters tab |
-| `UI_Professions.lua` | Professions tab; opens the game's profession window above AltMaster |
-| `UI_ProfessionWindow.lua` | Profession window for offline characters, modeled on the game's Forever profession window |
-| `UI_Inventory.lua` | Inventory tab |
-| `UI_Guild.lua` | Guild Bank tab |
-| `UI_TalentWindow.lua` | Talents window (read-only copy of the game's) |
-| `UI_LegacyWindow.lua` | Legacy window (Legacy Points trees, read-only) |
-| `CharacterData.lua` | Records the stats, equipment sets, reputation, skills, currency, PvP rank and statistics of the logged-in character |
-| `UI_CharacterWindow.lua` | Character Info window (equipped items) for any character, modeled on the game's Forever Character window |
-| `UI_CharacterTabs.lua` | The Character Info window's side tabs (Reputation, Skills, PvP, Currency, Statistics) and its Stats / Equipment Manager tabs |
-| `WorldMap.lua`, `WorldMap.xml` | Characters' faces on the world map and the map button that shows/hides them |
-| `Minimap.lua` | Minimap button |
-| `Shortcuts.lua`, `Bindings.xml` | Floating AltMaster button, key binding and the action bar macro |
-| `Options.lua` | The options (one list for both places) and the page in the game's Options window |
-| `UI_About.lua` | About side tab |
-| `UI_Settings.lua` | Settings side tab (same options as the game's Options window) |
+| `AltMaster.toc` | Addon manifest (lists every file, in load order) |
+| `Bindings.xml` | Key binding that opens AltMaster |
+| `Media/Icon.tga` | Addon icon |
+| **Core/** | **Data, recording and options** |
+| `Core/Core.lua` | Saved variables, event dispatcher, modules, formatting helpers, rested XP math |
+| `Core/Scanner.lua` | Records character, XP, talent, Legacy, profession, recipe, bag, bank, mail, auction, equipment and guild bank data |
+| `Core/CharacterData.lua` | Records the stats, equipment sets, reputation, skills, currency, PvP rank and statistics of the logged-in character |
+| `Core/Options.lua` | The options (one list for both places) and the page in the game's Options window |
+| **UI/** | **Main window and its tabs** |
+| `UI/Widgets.lua` | Reusable UI widgets and helpers (windows, scroll list, sortable table, XP bar, item button, search box, side tab, item grid, character sort) |
+| `UI/Main.lua` | Main window, tabs and slash commands |
+| `UI/Characters.lua` | Characters tab |
+| `UI/Professions.lua` | Professions tab; opens the game's profession window above AltMaster |
+| `UI/Inventory.lua` | Inventory tab |
+| `UI/Guild.lua` | Guild Bank tab |
+| `UI/About.lua` | About side tab |
+| `UI/Settings.lua` | Settings side tab (same options as the game's Options window) |
+| **Windows/** | **Windows opened above the main one** |
+| `Windows/ProfessionWindow.lua` | Profession window for offline characters, modeled on the game's Forever profession window |
+| `Windows/ReagentSection.lua` | Reagent lists drawn like the game's; adds "Reagents from Other Characters" to the game's profession window |
+| `Windows/CharacterWindow.lua` | Character Info window (equipped items) for any character, modeled on the game's Forever Character window |
+| `Windows/CharacterTabs.lua` | The Character Info window's side tabs (Reputation, Skills, PvP, Currency, Statistics) and its Stats / Equipment Manager tabs |
+| `Windows/TalentWindow.lua` | Talents window (read-only copy of the game's) |
+| `Windows/LegacyWindow.lua` | Legacy window (Legacy Points trees, read-only) |
+| **Integrations/** | **Additions to the game's own UI** |
+| `Integrations/Tooltip.lua` | Item tooltip additions (owner counts, recipe status) |
+| `Integrations/Minimap.lua` | Minimap button |
+| `Integrations/Shortcuts.lua` | Floating AltMaster button, key binding and the action bar macro |
+| `Integrations/Mail.lua` | Mailbox additions: the list of your characters in the "To:" box |
+| `Integrations/WorldMap.lua`, `Integrations/WorldMap.xml` | Characters' faces on the world map and the map button that shows/hides them |
 
 ## Installation
 

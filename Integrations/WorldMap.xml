@@ -1,5 +1,5 @@
 <Ui xmlns="http://www.blizzard.com/wow/ui/">
-	<!-- Face of another character on the world map (WorldMap.lua) -->
+	<!-- Face of another character on the world map (Integrations/WorldMap.lua) -->
 	<Frame name="AltMasterCharacterPinTemplate" mixin="AltMasterCharacterPinMixin" virtual="true">
 		<Size x="26" y="26"/>
 		<Scripts>

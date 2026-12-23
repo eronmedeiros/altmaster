@@ -1,5 +1,5 @@
 <Bindings>
-	<!-- Options > Keybindings > AddOns > AltMaster (names set in Shortcuts.lua) -->
+	<!-- Options > Keybindings > AddOns > AltMaster (names set in Integrations/Shortcuts.lua) -->
 	<Binding name="ALTMASTER_TOGGLE" header="ALTMASTER" category="ADDONS">
 		AltMaster:Toggle()
 	</Binding>

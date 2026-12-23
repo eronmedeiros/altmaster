@@ -1,5 +1,5 @@
 -- AltMaster: "Settings" side tab of the main window. It shows the same options as
--- Options > AddOns > AltMaster, built from AM.OPTION_SECTIONS (Options.lua), and changes
+-- Options > AddOns > AltMaster, built from AM.OPTION_SECTIONS (Core/Options.lua), and changes
 -- them through AM.SetOption, so both places always show the same values.
 local _, AM = ...
 
@@ -139,7 +139,7 @@ local function CreateKeybindRow(item)
 			if key ~= "ESCAPE" then
 				local combo = (IsAltKeyDown() and "ALT-" or "") .. (IsControlKeyDown() and "CTRL-" or "")
 					.. (IsShiftKeyDown() and "SHIFT-" or "") .. key
-				-- A key used by another action asks first (Shortcuts.lua)
+				-- A key used by another action asks first (Integrations/Shortcuts.lua)
 				AM.RequestBindingKey(combo, function() row:Update() end)
 			end
 		end)

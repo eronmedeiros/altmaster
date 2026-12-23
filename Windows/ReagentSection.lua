@@ -43,7 +43,7 @@ end
 -- Item buttons
 ---------------------------------------------------------------------------
 -- Tooltip for buttons with self.amItem = { link=, id=, spellID= }. The item tooltip also
--- lists each character's count (Tooltip.lua).
+-- lists each character's count (Integrations/Tooltip.lua).
 function AM.ItemButtonTooltip(self)
 	local item = self.amItem
 	if not item then return end

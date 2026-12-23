@@ -1,7 +1,7 @@
 -- AltMaster: side tabs of the Character Info window, like the game's Forever Character
 -- window (Character, Reputation, Skills, PvP, Currency, Statistics). The Character tab is
--- the gear (UI_CharacterWindow.lua); the others show a list, rebuilt from what the
--- character recorded while it was played (CharacterData.lua), in the gear's place, and a
+-- the gear (Windows/CharacterWindow.lua); the others show a list, rebuilt from what the
+-- character recorded while it was played (Core/CharacterData.lua), in the gear's place, and a
 -- summary in the right pane.
 local _, AM = ...
 

@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: AltMaster
 ## Notes: Manage all your characters: experience and rested XP, professions, bags, bank, auctions and guild bank.
-## Version: 1.0.0
+## Version: 1.0.1
 ## Author: Eron Medeiros
 ## X-License: MIT
 ## X-Website: https://github.com/eronmedeiros/altmaster
@@ -10,26 +10,27 @@
 ## SavedVariables: AltMasterDB
 ## OptionalDeps: Auctionator
 
-Core.lua
-Scanner.lua
-CharacterData.lua
-Tooltip.lua
-Widgets.lua
-ReagentSection.lua
-UI_Main.lua
-UI_Characters.lua
-UI_Professions.lua
-UI_ProfessionWindow.lua
-UI_CharacterWindow.lua
-UI_CharacterTabs.lua
-UI_TalentWindow.lua
-UI_LegacyWindow.lua
-UI_Inventory.lua
-UI_Guild.lua
-WorldMap.lua
-WorldMap.xml
-Minimap.lua
-Shortcuts.lua
-Options.lua
-UI_About.lua
-UI_Settings.lua
+Core\Core.lua
+Core\Scanner.lua
+Core\CharacterData.lua
+Integrations\Tooltip.lua
+UI\Widgets.lua
+Windows\ReagentSection.lua
+UI\Main.lua
+UI\Characters.lua
+UI\Professions.lua
+Windows\ProfessionWindow.lua
+Windows\CharacterWindow.lua
+Windows\CharacterTabs.lua
+Windows\TalentWindow.lua
+Windows\LegacyWindow.lua
+UI\Inventory.lua
+UI\Guild.lua
+Integrations\WorldMap.lua
+Integrations\WorldMap.xml
+Integrations\Minimap.lua
+Integrations\Shortcuts.lua
+Integrations\Mail.lua
+Core\Options.lua
+UI\About.lua
+UI\Settings.lua

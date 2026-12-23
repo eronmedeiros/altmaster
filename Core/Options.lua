@@ -1,7 +1,7 @@
--- AltMaster: options. Every option is stored in AltMasterDB.settings (defaults in Core.lua).
+-- AltMaster: options. Every option is stored in AltMasterDB.settings (defaults in Core/Core.lua).
 -- AM.OPTION_SECTIONS describes them once; two places show them:
 --   * the game's Options window (Options > AddOns > AltMaster), built here;
---   * the Settings side tab of the AltMaster window (UI_Settings.lua).
+--   * the Settings side tab of the AltMaster window (UI/Settings.lua).
 -- Both read and write through AM.GetOption / AM.SetOption, so they always agree.
 local _, AM = ...
 
@@ -155,6 +155,10 @@ AM.OPTION_SECTIONS = {
 		{ kind = "checkbox", tbl = Settings_, key = "tooltipOwners", default = true, dependsOn = "inventory",
 			label = "Show item counts on alts",
 			tooltip = "Item tooltips list each character that owns the item, with the count in bags, bank and mail." },
+		{ kind = "checkbox", tbl = Settings_, key = "mailAltList", default = true, dependsOn = "inventory",
+			label = "Character list in the mailbox",
+			tooltip = "Adds an arrow to the \"To:\" box of the mailbox's Send Mail tab. It lists your other characters of the same realm and faction, the last one you mailed first.",
+			onChange = function() AM:UpdateMailArrow() end },
 		{ kind = "checkbox", tbl = Settings_, key = "inventorySections", default = true, dependsOn = "inventory",
 			label = "Show items in sections",
 			tooltip = "Splits the Inventory tab into Bags, Bank, Mail and Equipped sections, also in search results. Same as the Sections checkbox in the Inventory tab.",

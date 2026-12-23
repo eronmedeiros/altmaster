@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.1 - 2026-12-22
+
+- **Mail**: an arrow in the "To:" box of the Send Mail tab lists your other characters of the same realm and faction, the last one you mailed first.
+- Files reorganized into Core, UI, Windows and Integrations folders.
+
 ## 1.0.0 - 2026-12-21
 
 First public release.

@@ -84,17 +84,17 @@ end
 ---------------------------------------------------------------------------
 local DEFAULTS = {
 	chars = {},
-	guilds = {}, -- guild banks (Scanner.lua)
-	talentTrees = {}, -- talent tree layouts per class (Scanner.lua)
+	guilds = {}, -- guild banks (Core/Scanner.lua)
+	talentTrees = {}, -- talent tree layouts per class (Core/Scanner.lua)
 	settings = {
 		minimap = { angle = 215, hide = false },
-		-- Options page (Options.lua)
+		-- Options page (Core/Options.lua)
 		-- Characters tab: information shown (General module options)
 		characterColumns = { experience = true, location = true, gold = true, lastSeen = true,
 			mail = true, talents = true, legacy = true, transmog = true },
-		-- Scale of each kind of window (Widgets.lua, AM.WindowScale)
+		-- Scale of each kind of window (UI/Widgets.lua, AM.WindowScale)
 		scales = { main = 1, profession = 1, character = 1, talents = 1, legacy = 1 },
-		floatButton = { show = false, size = 40, locked = false }, -- floating button to open AltMaster (Shortcuts.lua)
+		floatButton = { show = false, size = 40, locked = false }, -- floating button to open AltMaster (Integrations/Shortcuts.lua)
 		startTab = "characters",    -- tab shown when AltMaster is opened ("last": the last one used)
 		lockWindow = false,          -- main window: locked where the player left it (no moving, no resizing)
 		tooltipOwners = true,        -- item tooltips: count on each alt
@@ -103,6 +103,7 @@ local DEFAULTS = {
 		itemColumns = 0,             -- Inventory tab: most items per row (0 = as many as fit)
 		guildItemColumns = 0,        -- Guild Bank tab: most items per row (0 = as many as fit)
 		tooltipGuild = true,         -- item tooltips: count in each guild bank
+		mailAltList = true,          -- mailbox: arrow in the "To:" box that lists your characters
 		inventoryCharSort = "name",  -- Inventory tab: character list order (name, level, free)
 		guildCharSort = "name",      -- Guild Bank tab: character list order (name, level)
 		inventorySplit = { bags = false, bank = false, mail = false }, -- sections split per bag/letter
@@ -110,7 +111,7 @@ local DEFAULTS = {
 		nativeOtherReagents = true,  -- "Reagents from Other Characters" in the game's profession window
 		reagentsIncludeMail = true,  -- count mail in that list
 		mapShowPins = true,          -- world map: faces shown (left-click on the map button)
-		mapHidden = {},              -- world map: [guid] = true for characters whose icon is hidden (WorldMap.lua)
+		mapHidden = {},              -- world map: [guid] = true for characters whose icon is hidden (Integrations/WorldMap.lua)
 		-- Modules the player can turn off (Options page). A module that is off records nothing
 		-- and its tabs and tooltip lines are hidden; data recorded before is kept.
 		modules = {

@@ -25,7 +25,7 @@ end
 ---------------------------------------------------------------------------
 -- Windows
 ---------------------------------------------------------------------------
--- Every AltMaster window, so the "Window scale" option can reach them all (Options.lua)
+-- Every AltMaster window, so the "Window scale" option can reach them all (Core/Options.lua)
 AM.windows = {}
 
 -- Movable window shared by every AltMaster window: shown above the action bars (HIGH strata),
