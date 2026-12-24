@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.3 - 2026-12-24
+
+- Fixed a Lua error ("attempt to index local 'color', a secret table value") when pressing Shift with a creature or map pin tooltip open.
+
 ## 1.0.2 - 2026-12-23
 
 - **Respec cost**: the Talents and Legacy windows show how much gold the next respec will cost, and the Characters tab has a Respec column next to each of them (can be hidden in the options). Prices start as an estimate (`~`) and are corrected with the real price when the class trainer asks to confirm a respec.

@@ -7,6 +7,15 @@ local _, AM = ...
 
 local RECIPE_CLASS = Enum.ItemClass.Recipe
 
+-- Secret values (e.g. unit tooltips in some situations) raise an error when addon code uses them
+local function IsSecret(value)
+	return issecretvalue ~= nil and issecretvalue(value)
+end
+
+-- tooltip -> the item data whose owner list can be expanded with Shift. Kept here and not in a
+-- field of the tooltip, to not taint it; compared with the data on display, so it cannot go stale.
+local collapsible = {}
+
 ---------------------------------------------------------------------------
 -- Item index: itemID -> { [guid] = { char=, bags=n, bank=n, mail=n, ah=n } }
 ---------------------------------------------------------------------------
@@ -166,7 +175,7 @@ local function AddRecipeInfo(tooltip, itemID, itemName, lines)
 end
 
 -- showChars: count on each character (Inventory module); showGuilds: count in each guild bank
--- (Guild Bank module)
+-- (Guild Bank module). Returns true if the list changes with Shift.
 local function AddOwners(tooltip, itemID, hasHeader, showChars, showGuilds)
 	local owners = showChars and AM:GetItemOwners(itemID) or {}
 	local rows, total = {}, 0
@@ -199,7 +208,6 @@ local function AddOwners(tooltip, itemID, hasHeader, showChars, showGuilds)
 	end
 	-- Short list: only the owner with the most, and how many others own it. Holding Shift shows them all.
 	local expanded = IsShiftKeyDown()
-	tooltip.amOwnersCollapsible = #rows > 1
 	for i, r in ipairs(rows) do
 		if expanded or i == 1 then
 			local name = r.name
@@ -211,17 +219,19 @@ local function AddOwners(tooltip, itemID, hasHeader, showChars, showGuilds)
 		tooltip:AddDoubleLine("Total", "|cffffffff" .. total .. "|r", 0.2, 1, 0.6)
 		if not expanded then tooltip:AddLine("Hold Shift to see every owner", 0.5, 0.5, 0.5) end
 	end
+	return #rows > 1
 end
 
+-- Returns true if the tooltip changes with Shift
 local function Decorate(tooltip, itemID, itemName, lines)
 	if not itemID or not AltMasterDB then return end
-	tooltip.amOwnersCollapsible = nil
 	local settings = AltMasterDB.settings
 	local hasHeader = settings.tooltipRecipes and AM:ModuleEnabled("professions") and AddRecipeInfo(tooltip, itemID, itemName, lines)
 	local showChars = settings.tooltipOwners and AM:ModuleEnabled("inventory")
 	local showGuilds = settings.tooltipGuild and AM:ModuleEnabled("guild")
-	if showChars or showGuilds then AddOwners(tooltip, itemID, hasHeader, showChars, showGuilds) end
+	local canExpand = (showChars or showGuilds) and AddOwners(tooltip, itemID, hasHeader, showChars, showGuilds)
 	tooltip:Show() -- resize to fit the new lines
+	return canExpand
 end
 
 ---------------------------------------------------------------------------
@@ -229,21 +239,37 @@ end
 ---------------------------------------------------------------------------
 TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tooltip, data)
 	if tooltip ~= GameTooltip and tooltip ~= ItemRefTooltip then return end
-	if not data or not data.id then return end
-	local lines = {}
+	collapsible[tooltip] = nil
+	if IsSecret(data) or not data then return end
+	if IsSecret(data.id) or IsSecret(data.lines) or not data.id then return end
+	local lines, hasSecret = {}, false
 	for _, line in ipairs(data.lines or {}) do
-		if line.leftText then table.insert(lines, line.leftText) end
+		if IsSecret(line) or IsSecret(line.leftText) or IsSecret(line.leftColor)
+			or IsSecret(line.rightText) or IsSecret(line.rightColor) then
+			hasSecret = true
+		elseif line.leftText then
+			table.insert(lines, line.leftText)
+		end
 	end
-	Decorate(tooltip, data.id, lines[1], lines)
+	local canExpand = Decorate(tooltip, data.id, lines[1], lines)
+	-- Rebuilding a tooltip with secret lines from addon code would raise an error
+	if canExpand and not hasSecret then collapsible[tooltip] = data end
 end)
+
+-- True if the item decorated last is still what the tooltip shows (the same tooltip is reused
+-- for units, map pins, etc., and those must not be rebuilt from here)
+local function ShowsCollapsibleItem(tooltip)
+	local item = collapsible[tooltip]
+	if not item or not tooltip:IsShown() or not tooltip.RefreshData or not tooltip.GetPrimaryTooltipData then return false end
+	local current = tooltip:GetPrimaryTooltipData()
+	return not IsSecret(current) and current == item
+end
 
 -- Pressing or releasing Shift over an item rebuilds its tooltip: the short owner list
 -- becomes the full one, and back
 AM:On("MODIFIER_STATE_CHANGED", function(_, key)
 	if key ~= "LSHIFT" and key ~= "RSHIFT" then return end
 	for _, tooltip in ipairs({ GameTooltip, ItemRefTooltip }) do
-		if tooltip and tooltip:IsShown() and tooltip.amOwnersCollapsible and tooltip.RefreshData then
-			tooltip:RefreshData()
-		end
+		if ShowsCollapsibleItem(tooltip) then tooltip:RefreshData() end
 	end
 end)
