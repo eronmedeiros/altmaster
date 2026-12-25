@@ -48,7 +48,7 @@ ESC closes one window at a time: the profession window first, then the AltMaster
 - **Full in**: time until the character is fully rested, projected from the last XP snapshot; shows **Fully rested** once the cap is reached.
 - **No data** means the character's XP has not been recorded yet: log in with it once.
 - Whether the character is in a rested area; orange means outside one (rest builds 4x slower).
-- Location, gold (gold, silver and copper), and time since last login (`2mo 3d 4h 15m`).
+- Location, gold (starting at the highest coin that is not zero: `2g 0s 11c`, `3s 0c`, `11c`), and time since last login (`2mo 3d 4h 15m`).
 - Sorted by who becomes fully rested first (max-level characters last) until you pick another column.
 - **Mail**: number of letters waiting, with a dot colored by the letter that expires first: **red** under 3 days, **yellow** up to 14 days, **green** after that (`-` = empty mailbox, `?` = mailbox not opened yet). The tooltip shows when it expires; sorting puts the most urgent first. The Inventory tab's mail badge uses the same colors.
 - **Talents**: icon of the tree with the most points and the points per tree (e.g. `31/20/0`). Click it to open the Talents window.
@@ -62,8 +62,8 @@ ESC closes one window at a time: the profession window first, then the AltMaster
 - Gathering professions (Herbalism, Mining, Skinning, Fishing) show the level only.
 - **Click** a crafting profession:
   - logged-in character: opens the game's own profession window, shown above AltMaster;
-  - other characters: opens AltMaster's profession window, rebuilt from the saved recipes (the server only answers profession links of online characters). It follows the game's Forever profession window: same size and art, rank bar, recipe list with search and the **Filter** dropdown (**Has Skill Up**, **Have Materials**, **Slots**), collapsible categories and sub-categories in the game's order, skill-up icons and `[N]` craftable count, and a recipe form with the created item, description and reagents shown as `have/need Name` under **Reagents from <character>** (the character whose profession is shown, so the counts are clearly its own), followed by **Reagents from Other Characters** (see below). The form also has **Track Recipe**, and with [Auctionator](https://www.curseforge.com/wow/addons/auctionator) installed it shows the same **To Craft** / **Profit** lines Auctionator adds to the game's window, from Auctionator's price data. "Have Materials" and the counts use that character's bags + bank; difficulty and skill-up icons are as of the last time the profession was opened on that character.
-- **Reagents from Other Characters**: a second reagent list, drawn exactly like the game's **Reagents**, where `have` is the total of every saved character (bags + bank + mail, the logged-in character included). Hover a reagent to see each character's count. It is shown in two places:
+  - other characters: opens AltMaster's profession window, rebuilt from the saved recipes (the server only answers profession links of online characters). It follows the game's Forever profession window: same size and art, rank bar, recipe list with search and the **Filter** dropdown (**Has Skill Up**, **Have Materials**, **Slots**), collapsible categories and sub-categories in the game's order, skill-up icons and `[N]` craftable count, and a recipe form with the created item, description and reagents shown as `have/need Name` under **Reagents from <character>** (the character whose profession is shown, so the counts are clearly its own), followed by **Reagents from All Characters** (see below). The form also has **Track Recipe**, and with [Auctionator](https://www.curseforge.com/wow/addons/auctionator) installed it shows the same **To Craft** / **Profit** lines Auctionator adds to the game's window, from Auctionator's price data. "Have Materials" and the counts use that character's bags + bank; difficulty and skill-up icons are as of the last time the profession was opened on that character.
+- **Reagents from All Characters**: a second reagent list, drawn exactly like the game's **Reagents**, where `have` is the total of every saved character (bags + bank + mail, the logged-in character included). Hover a reagent to see each character's count. It is shown in two places:
   - the game's own profession window: below the game's reagents, two per row (shrunk if needed to stay inside the recipe form; Auctionator's lines move below it);
   - AltMaster's profession window: below the character's own reagents.
 - An orange `*` means the recipes are not recorded yet: log in with that character and open the profession once.
@@ -135,8 +135,8 @@ Options > AddOns > **AltMaster** (or `/am options`), or the **Settings** side ta
 | General module | Show experience, location, gold, mail, talents, Legacy points, respec cost, transmog, last login (Characters tab columns, one option each) | on |
 | Professions module | **Enable Professions module** | on |
 | Professions module | Show recipe status for alts (recipe tooltips) | on |
-| Professions module | Reagents from Other Characters in the game's profession window | on |
-| Professions module | Count mail in Reagents from Other Characters | on |
+| Professions module | Reagents from All Characters in the game's profession window | on |
+| Professions module | Count mail in Reagents from All Characters | on |
 | Inventory module | **Enable Inventory module** | on |
 | Inventory module | Show item counts on alts (item tooltips) | on |
 | Inventory module | Character list in the mailbox (arrow in the "To:" box, last mailed first) | on |
@@ -154,11 +154,11 @@ Each module can be turned off. A module that is off records nothing, its tabs an
 | Module | What it covers |
 |---|---|
 | General | Characters tab: XP and rested XP, gold, location, talents and Legacy, transmog; the characters' faces on the world map; the stats, reputation, skills, PvP, currency and statistics of the Character Info window |
-| Professions | Professions tab: profession levels, recipes, AltMaster's profession window, recipe tooltips, Reagents from Other Characters |
+| Professions | Professions tab: profession levels, recipes, AltMaster's profession window, recipe tooltips, Reagents from All Characters |
 | Inventory | Inventory tab: bags, bank, equipment and equipment sets, mail, auctions, the Character Info window, item count tooltips |
 | Guild Bank | Guild Bank tab: guild banks, guild bank counts in item tooltips |
 
-Name, class, race, level and guild are always recorded: every module uses them to list the characters. Reagents from Other Characters needs both the Professions and the Inventory modules. If every module is off, the AltMaster window opens on its Settings tab.
+Name, class, race, level and guild are always recorded: every module uses them to list the characters. Reagents from All Characters needs both the Professions and the Inventory modules. If every module is off, the AltMaster window opens on its Settings tab.
 
 ### Item tooltips
 - Every item lists each alt that owns it, with the count in **bags + bank** (plus **mail** when some are waiting in the mailbox). Alts that do not own the item are not listed.
@@ -217,7 +217,7 @@ Data is saved per character when you play it:
 | `UI/Settings.lua` | Settings side tab (same options as the game's Options window) |
 | **Windows/** | **Windows opened above the main one** |
 | `Windows/ProfessionWindow.lua` | Profession window for offline characters, modeled on the game's Forever profession window |
-| `Windows/ReagentSection.lua` | Reagent lists drawn like the game's; adds "Reagents from Other Characters" to the game's profession window |
+| `Windows/ReagentSection.lua` | Reagent lists drawn like the game's; adds "Reagents from All Characters" to the game's profession window |
 | `Windows/CharacterWindow.lua` | Character Info window (equipped items) for any character, modeled on the game's Forever Character window |
 | `Windows/CharacterTabs.lua` | The Character Info window's side tabs (Reputation, Skills, PvP, Currency, Statistics) and its Stats / Equipment Manager tabs |
 | `Windows/TalentWindow.lua` | Talents window (read-only copy of the game's) |

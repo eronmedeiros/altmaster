@@ -280,7 +280,7 @@ local function ShowTooltip(row)
 		end
 	end
 	GameTooltip:AddLine(" ")
-	GameTooltip:AddDoubleLine("Gold", AM.FormatGold(c.money), 1, 0.82, 0, 1, 1, 1)
+	GameTooltip:AddDoubleLine("Gold", AM.FormatGoldCompact(c.money), 1, 0.82, 0, 1, 1, 1)
 	if c.zone then
 		GameTooltip:AddDoubleLine("Location", c.zone .. ((c.subZone and c.subZone ~= "") and (" - " .. c.subZone) or ""), 1, 0.82, 0, 1, 1, 1)
 	end
@@ -359,7 +359,7 @@ local function FillRow(row, entry)
 
 	local zone = c.zone or "?"
 	cells.zone:SetText(r.resting and (REST_ICON .. " " .. zone) or ("|cffb0b0b0" .. zone .. "|r"))
-	cells.gold:SetText(AM.FormatGold(c.money))
+	cells.gold:SetText(AM.FormatGoldCompact(c.money))
 	cells.lastSeen:SetText(AM:IsCurrent(c) and "|cff20ff20online|r" or AM.FormatLastSeen(time() - (c.lastSeen or 0)))
 	cells.transmog:SetValue(c.transmogEnabled)
 	cells.talents:SetChar(c)

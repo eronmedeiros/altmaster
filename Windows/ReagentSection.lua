@@ -6,12 +6,12 @@
 --
 -- Used for:
 --   * AltMaster's profession window (offline characters): "Reagents" (that character) and
---     "Reagents from Other Characters" (every saved character).
---   * The game's own profession window: a "Reagents from Other Characters" section is added
+--     "Reagents from All Characters" (every saved character).
+--   * The game's own profession window: a "Reagents from All Characters" section is added
 --     to its recipe form, below the game's "Reagents".
 local _, AM = ...
 
-AM.L_OTHER_REAGENTS = "Reagents from Other Characters"
+AM.L_OTHER_REAGENTS = "Reagents from All Characters"
 
 local SLOT_W, SLOT_H = 160, 50 -- Forever reagent slot (Camelot override: 160 wide)
 

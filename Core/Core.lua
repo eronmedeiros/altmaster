@@ -108,7 +108,7 @@ local DEFAULTS = {
 		guildCharSort = "name",      -- Guild Bank tab: character list order (name, level)
 		inventorySplit = { bags = false, bank = false, mail = false }, -- sections split per bag/letter
 		guildSections = true,        -- Guild tab: one section per guild bank tab
-		nativeOtherReagents = true,  -- "Reagents from Other Characters" in the game's profession window
+		nativeOtherReagents = true,  -- "Reagents from All Characters" in the game's profession window
 		reagentsIncludeMail = true,  -- count mail in that list
 		mapShowPins = true,          -- world map: faces shown (left-click on the map button)
 		mapHidden = {},              -- world map: [guid] = true for characters whose icon is hidden (Integrations/WorldMap.lua)
@@ -250,6 +250,17 @@ function AM.FormatGold(copper)
 	local s = math.floor((copper % 10000) / 100)
 	local c = copper % 100
 	return string.format("%s%s %02d%s %02d%s", AM.FormatNumber(g), GOLD, s, SILVER, c, COPPER)
+end
+
+-- Characters tab: starts at the highest coin that is not zero: "2g 0s 11c", "3s 0c", "11c"
+function AM.FormatGoldCompact(copper)
+	copper = math.floor(copper or 0)
+	local parts = {}
+	local g, s, c = math.floor(copper / 10000), math.floor((copper % 10000) / 100), copper % 100
+	if g > 0 then table.insert(parts, AM.FormatNumber(g) .. GOLD) end
+	if g > 0 or s > 0 then table.insert(parts, s .. SILVER) end
+	table.insert(parts, c .. COPPER)
+	return table.concat(parts, " ")
 end
 
 -- Only the coins that are not zero: "5g", "1g 50s" (with coin icons)

@@ -9,7 +9,7 @@
 --     Slots), collapsible categories/sub-categories, skill-up icons, [N] craftable count
 --   * recipe form: circular output icon, name, description, reagents in two columns as
 --     "have/need Name", then the same list counted over every saved character
---     ("Reagents from Other Characters", Windows/ReagentSection.lua)
+--     ("Reagents from All Characters", Windows/ReagentSection.lua)
 -- The list rows, output button and rank bar are the game's own templates
 -- (Blizzard_ProfessionsTemplates, loaded on demand).
 local _, AM = ...

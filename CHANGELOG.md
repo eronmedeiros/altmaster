@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.4 - 2026-12-25
+
+- "Reagents from Other Characters" is now called **Reagents from All Characters**, since the totals include the logged-in character.
+- Characters tab and window total: amounts start at the highest coin that is not zero (`11c` instead of `0g 00s 11c`) and no longer have leading zeros (`2g 0s 3c` instead of `2g 00s 03c`).
+
 ## 1.0.3 - 2026-12-24
 
 - Fixed a Lua error ("attempt to index local 'color', a secret table value") when pressing Shift with a creature or map pin tooltip open.

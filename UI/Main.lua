@@ -424,7 +424,7 @@ function AM:RefreshUI(only)
 		total = total + (c.money or 0)
 		count = count + 1
 	end
-	f.subtitle:SetText(string.format("%d characters  ·  Total: %s", count, AM.FormatGold(total)))
+	f.subtitle:SetText(string.format("%d characters  ·  Total: %s", count, AM.FormatGoldCompact(total)))
 
 	if self.currentPanel.broken or not PanelEnabled(self.currentPanel) then return end
 	local ok, err = pcall(self.currentPanel.refresh, self.currentPanel.frame)
