@@ -17,11 +17,11 @@ local SLOT_W, SLOT_H = 160, 50 -- Forever reagent slot (Camelot override: 160 wi
 
 -- Slot positions inside a section (both two slots per row)
 --   rows:     AltMaster's window
---   gridRows: the game's profession window (the game's slot spacing)
+--   gridRows: the game's profession window (the game's slot spacing); nameCut leaves room for
+--             the form's scroll bar
 local LAYOUTS = {
-	rows = { x = 0, y = -16, stepX = SLOT_W + 10, stepY = SLOT_H, stride = 2, vertical = false, bottom = 0 },
-	-- The game's spacing, two slots per row (keeps the list short under the game's reagents)
-	gridRows = { labelHeight = 20, x = 1, y = -20, stepX = SLOT_W + 5, stepY = SLOT_H - 5, stride = 2, vertical = false, bottom = 5 },
+	rows = { x = 0, top = 16, stepX = SLOT_W + 10, stepY = SLOT_H, stride = 2 },
+	gridRows = { labelHeight = 20, x = 1, top = 20, stepX = SLOT_W + 5, stepY = SLOT_H - 5, stride = 2, nameCut = 8 },
 }
 
 ---------------------------------------------------------------------------
@@ -101,13 +101,6 @@ end
 ---------------------------------------------------------------------------
 local SectionMixin = {}
 
--- Height of the section for n reagents, at scale 1
-function SectionMixin:NaturalHeight(n)
-	local l = self.layout
-	local rows = l.vertical and math.min(n, l.stride) or math.ceil(n / l.stride)
-	return -l.y + rows * l.stepY + l.bottom
-end
-
 -- list: { { id=, have=, need= }, ... }. Hides the section when the list is empty.
 function SectionMixin:SetReagents(list)
 	local l = self.layout
@@ -115,37 +108,20 @@ function SectionMixin:SetReagents(list)
 		local slot = self.slots[i]
 		if not slot then
 			slot = CreateSlot(self)
+			slot.Name:SetWidth(SLOT_W - 52 - (l.nameCut or 0))
+			local row, col = math.floor((i - 1) / l.stride), (i - 1) % l.stride
+			slot:SetPoint("TOPLEFT", l.x + col * l.stepX, -l.top - row * l.stepY)
 			self.slots[i] = slot
 		end
-		local major, minor = math.floor((i - 1) / l.stride), (i - 1) % l.stride
-		local col, row
-		if l.vertical then col, row = major, minor else col, row = minor, major end
-		slot:ClearAllPoints()
-		slot:SetPoint("TOPLEFT", l.x + col * l.stepX, l.y - row * l.stepY)
 		FillSlot(slot, r)
 	end
 	for i = #list + 1, #self.slots do self.slots[i]:Hide() end
 
 	local n = #list
-	local columns = l.vertical and math.ceil(n / l.stride) or math.min(n, l.stride)
-	self:SetSize(math.max(1, l.x + (columns - 1) * l.stepX + SLOT_W), math.max(1, self:NaturalHeight(n)))
+	local columns = math.min(n, l.stride)
+	self:SetSize(math.max(1, l.x + (columns - 1) * l.stepX + SLOT_W), l.top + math.ceil(n / l.stride) * l.stepY)
 	self:SetShown(n > 0)
 	return n
-end
-
--- Anchors the section's top left corner (offsets in the parent's units) at the given scale
-function SectionMixin:Place(scale, point, relativeTo, relativePoint, x, y)
-	scale = math.max(0.01, scale or 1)
-	self:SetScale(scale)
-	self:ClearAllPoints()
-	self:SetPoint(point, relativeTo, relativePoint, (x or 0) / scale, (y or 0) / scale)
-end
-
--- Scale that makes n reagents fit in "available" units of height (never above 1)
-function SectionMixin:FitScale(n, available)
-	local natural = self:NaturalHeight(n)
-	if not available or natural <= 0 or available >= natural then return 1 end
-	return math.max(0.1, available / natural)
 end
 
 function AM.CreateReagentSection(parent, labelText, layoutName)
@@ -174,7 +150,7 @@ end
 ---------------------------------------------------------------------------
 -- The game's profession window
 ---------------------------------------------------------------------------
-local native, nativeForm, auctionatorHooked
+local native, nativeForm, nativeBody, auctionatorHooked
 
 -- Basic reagents shown by the game's form ({ id=, n= })
 local function BasicReagents(recipeID)
@@ -195,6 +171,57 @@ local function AuctionatorFrame()
 	return _G.AuctionatorCraftingInfoProfessionsFrame
 end
 
+-- The game's form scrolls as a whole when our section does not fit under its reagents: its
+-- content becomes the body's (the game's code reaches it by key, not by parent)
+local CONTENT = { "OutputIcon", "FavoriteButton", "TrackRecipeCheckbox", "Reagents", "OptionalReagents", "FinishingReagents",
+	"Concentrate", "Stars", "RecipeLevelBar", "RecipeLevelDropdown", "RecipeSourceButton", "FirstCraftBonus", "recraftSlot",
+	"OutputText", "RecraftingOutputText", "RecraftingDescription", "OutputSubText", "RequiredTools", "RecraftingRequiredTools",
+	"Cooldown", "MinimizedCooldown", "Description" }
+
+-- The few regions everything else is anchored to were anchored to the form: move them too
+local function AnchorToBody()
+	for _, key in ipairs({ "OutputIcon", "RecraftingOutputText", "TrackRecipeCheckbox" }) do
+		local region = nativeForm[key]
+		if region then
+			local point, relativeTo, relativePoint, x, y = region:GetPoint(1)
+			if point and relativeTo == nativeForm then region:SetPoint(point, nativeBody, relativePoint, x, y) end
+		end
+	end
+end
+
+local FOOTER = 45 -- room for Track Recipe, at the end of the content
+
+-- Auctionator's frame has to stay a child of the form (its code uses its parent), so nothing
+-- clips it: it is only visible while it is entirely inside the form's border
+local function OnNativeMoved(body)
+	local a = AuctionatorFrame()
+	if not a then return end
+	local inside = body.range == 0 or not body.auctionatorTop
+		or (body.auctionatorTop >= body.offset + AM.FORM_INSET
+			and body.auctionatorBottom <= body.offset + nativeForm:GetHeight() - AM.FORM_INSET)
+	a:SetAlpha(inside and 1 or 0)
+	if a.SearchButton then a.SearchButton:EnableMouse(inside) end
+end
+
+local function UpdateNativeScroll()
+	if not (native and nativeBody) then return end
+	local auctionator = AuctionatorFrame()
+	local top, lowest = nativeBody:GetTop(), native:IsShown() and native:GetBottom()
+	nativeBody.auctionatorTop, nativeBody.auctionatorBottom = nil, nil
+	if not (top and lowest) then nativeBody:SetContentHeight(0); return end
+	if auctionator and auctionator:IsShown() and auctionator:GetBottom() then
+		nativeBody.auctionatorTop, nativeBody.auctionatorBottom = top - auctionator:GetTop(), top - auctionator:GetBottom()
+		lowest = math.min(lowest, auctionator:GetBottom())
+	end
+	local recipe = nativeForm.currentRecipeInfo
+	nativeBody:SetContentHeight(top - lowest + FOOTER, recipe and recipe.recipeID, auctionator and auctionator:GetFrameLevel())
+end
+
+-- After texts that arrive or change later (description, Auctionator's prices)
+local function UpdateNativeScrollSoon()
+	AM:Debounce("nativeFormScroll", 0, UpdateNativeScroll)
+end
+
 -- Auctionator puts its "To Craft" / "Profit" lines under the game's reagents. When our
 -- section is below them too, its lines go below our section instead.
 local function PlaceAuctionator()
@@ -203,6 +230,7 @@ local function PlaceAuctionator()
 	a:ClearAllPoints()
 	a:SetPoint("LEFT", nativeForm.Reagents, "LEFT", 0, -10)
 	a:SetPoint("TOP", native, "BOTTOM", 0, -5)
+	UpdateNativeScrollSoon()
 end
 
 local function HookAuctionator()
@@ -210,9 +238,42 @@ local function HookAuctionator()
 	if auctionatorHooked or not (a and a.ShowIfRelevant) then return end
 	auctionatorHooked = true
 	hooksecurefunc(a, "ShowIfRelevant", PlaceAuctionator)
+	if a.UpdateTotal then hooksecurefunc(a, "UpdateTotal", UpdateNativeScrollSoon) end
 end
 
-local function UpdateNative()
+-- The game fills a column of 4 reagents before starting the second one. Two per row instead,
+-- like our section, is shorter and matches it. Only positions and sizes are changed: the
+-- container's own Layout() would write to the game's tables.
+local GAME_STRIDE = 4
+local rearranged -- the current recipe's slots are not where the game put them
+
+local function ArrangeNativeReagents()
+	local form, l = nativeForm, LAYOUTS.gridRows
+	local recipeInfo = form.currentRecipeInfo
+	if not recipeInfo or form.isRecraft or ProfessionsUtil.IsCraftingMinimized() or not form.Reagents:IsShown() then return end
+	if form.salvageSlot and form.salvageSlot:IsShown() then return end
+	local slots = form.reagentSlots and form.reagentSlots[Enum.CraftingReagentType.Basic]
+	local n = slots and #slots or 0
+	local twoColumns = AltMasterDB.settings.nativeTwoColumns and AM:ModuleEnabled("professions")
+	if n < 2 or not (twoColumns or rearranged) then return end
+	rearranged = twoColumns
+
+	local rows, columns = 0, 0
+	for i, slot in ipairs(slots) do
+		local row, col
+		if twoColumns then
+			row, col = math.floor((i - 1) / l.stride), (i - 1) % l.stride
+		else
+			row, col = (i - 1) % GAME_STRIDE, math.floor((i - 1) / GAME_STRIDE)
+		end
+		rows, columns = math.max(rows, row + 1), math.max(columns, col + 1)
+		slot:ClearAllPoints()
+		slot:SetPoint("TOPLEFT", form.Reagents, "TOPLEFT", l.x + col * l.stepX, -l.top - row * l.stepY)
+	end
+	form.Reagents:SetSize(l.x + (columns - 1) * l.stepX + SLOT_W, l.top + (rows - 1) * l.stepY + SLOT_H)
+end
+
+local function UpdateNativeSection()
 	local form, s = nativeForm, native
 	if not (form and s) then return end
 	s:Hide()
@@ -231,17 +292,20 @@ local function UpdateNative()
 	local n = s:SetReagents(list)
 	if n == 0 then return end
 
-	-- Below the game's reagents, shrunk if needed to stay inside the form
-	-- (above Track Recipe and, when shown, Auctionator's lines)
+	-- Below the game's reagents (Auctionator's lines go below it)
 	local above = (form.OptionalReagents and form.OptionalReagents:IsShown()) and form.OptionalReagents or form.Reagents
-	local gap = 20
-	local reserve = 40 + (AuctionatorFrame() and 40 or 0)
-	local top, bottom = above:GetBottom(), form:GetBottom()
-	local scale = 1
-	if top and bottom then scale = s:FitScale(n, top - bottom - gap - reserve) end
 	s.below = true
-	s:Place(scale, "TOPLEFT", above, "BOTTOMLEFT", 0, -gap)
+	s:ClearAllPoints()
+	s:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -20)
 	PlaceAuctionator()
+end
+
+local function UpdateNative()
+	if not (nativeForm and native) then return end
+	AnchorToBody()
+	ArrangeNativeReagents()
+	UpdateNativeSection()
+	UpdateNativeScroll()
 end
 
 local function SetupNative()
@@ -250,9 +314,22 @@ local function SetupNative()
 	local form = page and page.SchematicForm
 	if not (form and form.Init) then return end
 	nativeForm = form
-	native = AM.CreateReagentSection(form, AM.L_OTHER_REAGENTS, "gridRows")
+	nativeBody = AM.CreateFormBody(form)
+	nativeBody.OnMoved = OnNativeMoved
+	native = AM.CreateReagentSection(nativeBody, AM.L_OTHER_REAGENTS, "gridRows")
+	for _, key in ipairs(CONTENT) do
+		if form[key] then form[key]:SetParent(nativeBody) end
+	end
+	-- The required tools are links with a tooltip, handled by the texts' parent
+	nativeBody:SetHyperlinksEnabled(true)
+	nativeBody:SetScript("OnHyperlinkEnter", function(_, ...) form:OnHyperlinkEnter(...) end)
+	nativeBody:SetScript("OnHyperlinkLeave", GameTooltip_Hide)
 	-- Runs after the game has laid out its own reagents for the selected recipe
-	hooksecurefunc(form, "Init", UpdateNative)
+	hooksecurefunc(form, "Init", function()
+		rearranged = false
+		UpdateNative()
+	end)
+	if form.UpdateOutputItem then hooksecurefunc(form, "UpdateOutputItem", UpdateNativeScrollSoon) end
 	if form:IsVisible() then UpdateNative() end
 end
 

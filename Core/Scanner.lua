@@ -1056,6 +1056,17 @@ local function LegacyTreeIDs()
 	return { k.LEGACY_TREE_PROFESSIONS_ID or 1187, k.LEGACY_TREE_ADVENTURE_ID or 1188, k.LEGACY_TREE_PROGRESSION_ID or 1189 }
 end
 
+-- Legacy level: the 1.60.2 client has C_LegacySystem for it; in 1.60.1 it is the renown level
+-- of the Legacy reward track faction
+local function LegacyLevel()
+	if C_LegacySystem and C_LegacySystem.GetCurrentLegacyPoints then
+		return C_LegacySystem.GetCurrentLegacyPoints()
+	elseif C_MajorFactions and C_MajorFactions.GetCurrentRenownLevel then
+		local k = Constants and Constants.LegacyConsts or {}
+		return C_MajorFactions.GetCurrentRenownLevel(k.LEGACY_REWARD_TRACK_FACTION_ID or 2802)
+	end
+end
+
 local legacyErrorShown
 local function LegacyError(err)
 	-- Shown once per session, so a problem in one tree is visible instead of an empty column
@@ -1071,10 +1082,8 @@ function AM:ScanLegacy()
 	local c = self:GetChar()
 	if not c then return end
 	local legacy = { scanned = time(), trees = {}, spent = 0 }
-	if C_LegacySystem and C_LegacySystem.GetCurrentLegacyPoints then
-		local ok, level = pcall(C_LegacySystem.GetCurrentLegacyPoints)
-		if ok and type(level) == "number" then legacy.level = level end
-	end
+	local okLevel, level = pcall(LegacyLevel)
+	if okLevel and type(level) == "number" then legacy.level = level end
 
 	local found = false
 	if C_Traits and C_Traits.GetConfigIDByTreeID then
@@ -1109,6 +1118,27 @@ function AM:ScanLegacy()
 	self:RefreshUI("characters")
 	if self.LegacyWindowRefresh then self:LegacyWindowRefresh() end
 	return legacy.level ~= nil
+end
+
+-- Legacy Points are earned by the whole account, but every character spends them on its own.
+-- A character that has not logged in since the last point was earned has an old count, so the
+-- total comes from the newest complete record of any character, minus what this one spent.
+-- Returns the points available, the cap and the Legacy level, which is also shared by the
+-- account (nil while nothing is recorded)
+function AM.LegacyPoints(c)
+	local legacy = c and c.legacy
+	if not legacy then return end
+	local newest
+	for _, other in pairs(AltMasterDB.chars) do
+		local l = other.legacy
+		if l and l.available and l.trees and l.trees[1] and l.trees[2] and l.trees[3]
+			and l.available + (l.spent or 0) > 0 -- all zero: the game had not sent the points yet
+			and (not newest or (l.scanned or 0) > (newest.scanned or 0)) then
+			newest = l
+		end
+	end
+	if not newest then return legacy.available, legacy.max, legacy.level end
+	return math.max(0, newest.available + (newest.spent or 0) - (legacy.spent or 0)), newest.max, newest.level or legacy.level
 end
 
 -- Its own times, not only after the talents: at login (and again while the game has not sent

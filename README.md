@@ -52,7 +52,7 @@ ESC closes one window at a time: the profession window first, then the AltMaster
 - Sorted by who becomes fully rested first (max-level characters last) until you pick another column.
 - **Mail**: number of letters waiting, with a dot colored by the letter that expires first: **red** under 3 days, **yellow** up to 14 days, **green** after that (`-` = empty mailbox, `?` = mailbox not opened yet). The tooltip shows when it expires; sorting puts the most urgent first. The Inventory tab's mail badge uses the same colors.
 - **Talents**: icon of the tree with the most points and the points per tree (e.g. `31/20/0`). Click it to open the Talents window.
-- **Legacy**: Legacy level (shield). Characters with Legacy Points waiting to be spent are flagged: green background, `+N` and a mark. The tooltip shows the points spent in each Legacy tree. Click it to open the Legacy window.
+- **Legacy**: points spent in each Legacy tree (e.g. `2/7/0`). Characters with Legacy Points waiting to be spent are flagged: green background, `+N` and a mark. Points are earned by the whole account, so a new one shows on every character, even those that have not logged in since. The tooltip shows the Legacy level and the points spent in each Legacy tree. Click it to open the Legacy window.
 - **Transmog**: read-only checkbox, checked when transmog is enabled for that character (`?` until recorded). The game has no way for addons to ask for it, so it is read from the transmog NPC: talking to it with the character records the state (the NPC offers "enable" while it is off and "disable" while it is on), and picking either option updates it right away.
 - Click a row to open that character's **Character Info** window; right-click to open its inventory; **Shift-click** to remove the character (asks first; the logged-in character cannot be removed).
 
@@ -64,8 +64,8 @@ ESC closes one window at a time: the profession window first, then the AltMaster
   - logged-in character: opens the game's own profession window, shown above AltMaster;
   - other characters: opens AltMaster's profession window, rebuilt from the saved recipes (the server only answers profession links of online characters). It follows the game's Forever profession window: same size and art, rank bar, recipe list with search and the **Filter** dropdown (**Has Skill Up**, **Have Materials**, **Slots**), collapsible categories and sub-categories in the game's order, skill-up icons and `[N]` craftable count, and a recipe form with the created item, description and reagents shown as `have/need Name` under **Reagents from <character>** (the character whose profession is shown, so the counts are clearly its own), followed by **Reagents from All Characters** (see below). The form also has **Track Recipe**, and with [Auctionator](https://www.curseforge.com/wow/addons/auctionator) installed it shows the same **To Craft** / **Profit** lines Auctionator adds to the game's window, from Auctionator's price data. "Have Materials" and the counts use that character's bags + bank; difficulty and skill-up icons are as of the last time the profession was opened on that character.
 - **Reagents from All Characters**: a second reagent list, drawn exactly like the game's **Reagents**, where `have` is the total of every saved character (bags + bank + mail, the logged-in character included). Hover a reagent to see each character's count. It is shown in two places:
-  - the game's own profession window: below the game's reagents, two per row (shrunk if needed to stay inside the recipe form; Auctionator's lines move below it);
-  - AltMaster's profession window: below the character's own reagents.
+  - the game's own profession window: below the game's reagents, two per row (the game's reagents are arranged the same way, unless turned off in the options) (Auctionator's lines move below it). When it does not fit, the whole recipe panel scrolls (scroll bar or mouse wheel);
+  - AltMaster's profession window: below the character's own reagents (the recipe panel scrolls too).
 - An orange `*` means the recipes are not recorded yet: log in with that character and open the profession once.
 - **Shift-click** a profession to link it in chat.
 
@@ -136,6 +136,7 @@ Options > AddOns > **AltMaster** (or `/am options`), or the **Settings** side ta
 | Professions module | **Enable Professions module** | on |
 | Professions module | Show recipe status for alts (recipe tooltips) | on |
 | Professions module | Reagents from All Characters in the game's profession window | on |
+| Professions module | Two reagents per row in the game's profession window (off = the game's layout) | on |
 | Professions module | Count mail in Reagents from All Characters | on |
 | Inventory module | **Enable Inventory module** | on |
 | Inventory module | Show item counts on alts (item tooltips) | on |
@@ -167,6 +168,9 @@ Name, class, race, level and guild are always recorded: every module uses them t
   - **Can learn**: the alt can learn it now.
   - **Can learn at N (now X)**: the alt needs more skill.
   - **not scanned**: open the profession window on that alt once.
+- Blueprints of the gathering professions (Mining, Herbalism, Skinning) work the same way; **not scanned** there means that the alt has to log in once.
+- Class books (Tome, Codex, Libram, Grimoire...) list every alt of that class, with its level: **Known**, **Can learn**, **Can learn at level N** or **not scanned** (log in once).
+- Untranslated scrolls ("Scroll: CWAL") list every Mage, with its Comprehension skill: **Can decipher**, **Can decipher at N (now X)** or **Comprehension not learned**.
 
 ## How data is collected
 
@@ -179,6 +183,8 @@ Data is saved per character when you play it:
 | Profession levels | Login and on skill change |
 | Transmog on/off | When talking to a transmog NPC |
 | Known recipes and profession link | When you open the profession window |
+| Class books and gathering blueprints already learned | Login and whenever a spell or recipe is learned |
+| Comprehension skill (untranslated scrolls) | Login and on skill change, with the other skills (General module) |
 | Bags and equipment | Login and on change |
 | Bank | When you open the bank |
 | Mailbox | When you open a mailbox (mail is not marked as read) |
@@ -205,6 +211,7 @@ Data is saved per character when you play it:
 | `Core/Core.lua` | Saved variables, event dispatcher, modules, formatting helpers, rested XP math |
 | `Core/Scanner.lua` | Records character, XP, talent, Legacy, profession, recipe, bag, bank, mail, auction, equipment and guild bank data |
 | `Core/CharacterData.lua` | Records the stats, equipment sets, reputation, skills, currency, PvP rank and statistics of the logged-in character |
+| `Core/Learnables.lua` | Class books, gathering blueprints and untranslated scrolls, and which of them each character learned |
 | `Core/Options.lua` | The options (one list for both places) and the page in the game's Options window |
 | **UI/** | **Main window and its tabs** |
 | `UI/Widgets.lua` | Reusable UI widgets and helpers (windows, scroll list, sortable table, XP bar, item button, search box, side tab, item grid, character sort) |

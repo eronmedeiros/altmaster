@@ -109,6 +109,7 @@ local DEFAULTS = {
 		inventorySplit = { bags = false, bank = false, mail = false }, -- sections split per bag/letter
 		guildSections = true,        -- Guild tab: one section per guild bank tab
 		nativeOtherReagents = true,  -- "Reagents from All Characters" in the game's profession window
+		nativeTwoColumns = true,     -- the game's own reagents two per row, like that list
 		reagentsIncludeMail = true,  -- count mail in that list
 		mapShowPins = true,          -- world map: faces shown (left-click on the map button)
 		mapHidden = {},              -- world map: [guid] = true for characters whose icon is hidden (Integrations/WorldMap.lua)
@@ -150,7 +151,7 @@ function AM:OnModuleChanged(key)
 		if key == "general" then
 			self:ScanBasics(); self:ScanXP(); self:ScanPosition(); self:ScanTalents()
 		elseif key == "professions" then
-			self:ScanProfessions()
+			self:ScanProfessions(); self:ScanTaught()
 		elseif key == "inventory" then
 			self:ScanBags(); self:ScanEquipment()
 		end

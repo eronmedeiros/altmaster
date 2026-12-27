@@ -468,37 +468,41 @@ local function CreateSchematicForm(parent)
 	form.Border:SetAllPoints()
 	SetAtlasOr(form.Border, "common-insideframe", false)
 
-	form.OutputIcon = CreateOutputButton(form)
+	-- Everything below is on the body, which scrolls when it does not fit in the form
+	local body = AM.CreateFormBody(form)
+	form.Body = body
+
+	form.OutputIcon = CreateOutputButton(body)
 	form.OutputIcon:SetPoint("TOPLEFT", 28, -33)
 
-	form.OutputText = form:CreateFontString(nil, "OVERLAY", "GameFontHighlightMed2")
+	form.OutputText = body:CreateFontString(nil, "OVERLAY", "GameFontHighlightMed2")
 	form.OutputText:SetPoint("LEFT", form.OutputIcon, "RIGHT", 14, 17)
 	form.OutputText:SetWidth(225)
 	form.OutputText:SetJustifyH("LEFT")
 	form.OutputText:SetJustifyV("TOP")
 
-	form.OutputSubText = form:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	form.OutputSubText = body:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 	form.OutputSubText:SetPoint("TOPLEFT", form.OutputText, "BOTTOMLEFT", 0, -5)
 	form.OutputSubText:SetWidth(300)
 	form.OutputSubText:SetJustifyH("LEFT")
 
-	form.Description = form:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall2")
+	form.Description = body:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall2")
 	form.Description:SetPoint("TOPLEFT", form.OutputIcon, "BOTTOMLEFT", 0, -14)
 	form.Description:SetWidth(305)
 	form.Description:SetJustifyH("LEFT")
 	form.Description:SetJustifyV("TOP")
 
 	-- This character's reagents, then the same reagents counted over every saved character
-	form.Reagents = AM.CreateReagentSection(form, L.reagents, "rows")
-	form.OtherReagents = AM.CreateReagentSection(form, AM.L_OTHER_REAGENTS, "rows")
+	form.Reagents = AM.CreateReagentSection(body, L.reagents, "rows")
+	form.OtherReagents = AM.CreateReagentSection(body, AM.L_OTHER_REAGENTS, "rows")
 
 	-- Where the game has the Create buttons: what this character can do with its own bags + bank
-	form.Craftable = form:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	form.Craftable = body:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	form.Craftable:SetPoint("BOTTOMLEFT", 30, 16)
 	form.Craftable:SetJustifyH("LEFT")
 
 	-- "Track Recipe" (top right, like the game): adds the recipe's reagents to the objective tracker
-	local track = CreateFrame("CheckButton", nil, form, "CheckboxWithLabelTemplate")
+	local track = CreateFrame("CheckButton", nil, body, "CheckboxWithLabelTemplate")
 	track:SetSize(26, 26)
 	track.Text:SetText(LIGHTGRAY_FONT_COLOR:WrapTextInColorCode(PROFESSIONS_TRACK_RECIPE))
 	track:SetPoint("TOPRIGHT", -(track.Text:GetStringWidth() + 20), -16)
@@ -513,7 +517,7 @@ local function CreateSchematicForm(parent)
 	form.TrackRecipe = track
 
 	-- Auctionator's "To Craft" / "Profit" lines under the reagents (only when Auctionator is loaded)
-	form.PriceInfo = form:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	form.PriceInfo = body:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 	form.PriceInfo:SetJustifyH("LEFT")
 	form.PriceInfo:SetSpacing(1.5)
 
@@ -612,7 +616,7 @@ local function ShowRecipe(c, p, recipe, owned)
 	form.Reagents.Label:SetWordWrap(false)
 	form.Reagents.Label:SetText(c and string.format(L.reagentsFrom, AM.ColoredName(c)) or L.reagents)
 	form.TrackRecipe:Hide()
-	if not visible then return end
+	if not visible then form.Body:SetContentHeight(0); return end
 
 	-- Created item, or the recipe spell itself (enchantments)
 	local itemName, itemLink, quality, itemIcon = AM.ItemInfo(recipe.itemID)
@@ -650,23 +654,21 @@ local function ShowRecipe(c, p, recipe, owned)
 	local shown = form.Reagents:SetReagents(AM.ReagentList(reagents, function(id) return owned[id] end))
 	form.OtherReagents:SetReagents(AM.ReagentList(reagents, function(id) return AM:CountAllCharacters(id) end))
 
-	-- Auctionator lines go below the second list; that list shrinks if needed so everything
-	-- stays above the "can craft" line at the bottom of the form
+	-- Then Auctionator's lines
 	local priceText = PriceText(recipe, reagents)
 	form.PriceInfo:SetText(priceText or "")
-	local gap = 14
-	local reserve = 40 + (priceText and form.PriceInfo:GetStringHeight() + 5 or 0)
-	local top, bottom = form.Reagents:GetTop(), form:GetBottom()
-	local scale = 1
-	if shown > 0 and top and bottom then
-		scale = form.OtherReagents:FitScale(shown, top - form.Reagents:NaturalHeight(shown) - bottom - gap - reserve)
-	end
-	form.OtherReagents:Place(scale, "TOPLEFT", form.Reagents, "BOTTOMLEFT", 0, -gap)
+	form.OtherReagents:ClearAllPoints()
+	form.OtherReagents:SetPoint("TOPLEFT", form.Reagents, "BOTTOMLEFT", 0, -14)
 	if priceText then
 		form.PriceInfo:ClearAllPoints()
 		form.PriceInfo:SetPoint("TOPLEFT", form.OtherReagents, "BOTTOMLEFT", 0, -5)
 		form.PriceInfo:Show()
 	end
+
+	-- The form scrolls when the lists do not fit above the "can craft" line, its last line
+	local last = priceText and form.PriceInfo or form.OtherReagents
+	local top, lowest = form.Body:GetTop(), last:GetBottom()
+	form.Body:SetContentHeight(shown > 0 and top and lowest and top - lowest + 40 or 0, recipe.id)
 
 	-- Track Recipe: only for recipes with reagents, like the game
 	if #reagents > 0 then

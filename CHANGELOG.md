@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.0 - 2026-12-27
+
+- **Reagents from All Characters** no longer becomes tiny on recipes with many reagents: it keeps its normal size, and the whole recipe panel scrolls when it does not fit (the game's window and AltMaster's).
+- The reagents of the game's own profession window are now arranged two per row, like Reagents from All Characters (can be turned off in the options).
+- **Legacy**: Legacy Points earned by the account now show as available on every character, including the ones that have not logged in since (Characters tab and Legacy window).
+- **Legacy**: the Legacy level is recorded again (the Legacy window's shield showed `?`).
+- **Item tooltips**: the untranslated scrolls that Mages decipher ("Scroll: CWAL") now list your Mages and whether their Comprehension skill is high enough.
+- **Item tooltips**: class books (Tome, Codex, Libram, Grimoire...) list your characters of that class and whether they know the spell. Log in once with each character to record it.
+- **Item tooltips**: blueprints of Mining, Herbalism and Skinning now show their status on each character, like the other recipes.
+
 ## 1.0.4 - 2026-12-25
 
 - "Reagents from Other Characters" is now called **Reagents from All Characters**, since the totals include the logged-in character.

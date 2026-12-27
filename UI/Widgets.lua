@@ -737,6 +737,68 @@ function AM.CreateScrollPage(parent)
 	return sp
 end
 
+-- Scrolling for a whole recipe form (AltMaster's and the game's profession windows).
+-- Returns the body, which holds the form's content, inside a ScrollFrame that covers the form up
+-- to the thin line of its border. While everything fits, the body has the form's exact position
+-- and size, with no scroll bar.
+-- (SetClipsChildren on the form itself is not an option: the game's form then shows nothing.)
+AM.FORM_INSET = 7 -- the line of "common-insideframe" is 3.5 to 5.5 from the edge
+
+function AM.CreateFormBody(form)
+	local inset = AM.FORM_INSET
+	local view = CreateFrame("ScrollFrame", nil, form)
+	view:SetPoint("TOPLEFT", inset, -inset)
+	view:SetPoint("BOTTOMRIGHT", -inset, inset)
+	local child = CreateFrame("Frame", nil, view)
+	child:SetSize(1, 1)
+	view:SetScrollChild(child)
+	local body = CreateFrame("Frame", nil, child)
+	body:SetPoint("TOPLEFT", -inset, inset) -- the form's corner
+	body.offset, body.range = 0, 0
+
+	-- Inside the border's line, clear of its corner ornaments
+	local bar = CreateFrame("EventFrame", nil, form, "MinimalScrollBar")
+	bar:SetPoint("TOPRIGHT", -10, -16)
+	bar:SetPoint("BOTTOMRIGHT", -10, 16)
+	bar:Hide()
+
+	local function MoveTo(offset)
+		body.offset = math.max(0, math.min(body.range, offset))
+		view:SetVerticalScroll(body.offset)
+		if body.OnMoved then body:OnMoved() end
+	end
+
+	-- height: from the body's top to the end of the content; 0 = nothing to scroll.
+	-- Another key (recipe) starts at the top. minLevel: the bar goes above this frame level.
+	function body:SetContentHeight(height, key, minLevel)
+		if key ~= self.key then self.key, self.offset = key, 0 end
+		self.contentHeight, self.minLevel = height, minLevel
+		local viewHeight = form:GetHeight()
+		local scrolls = viewHeight > 0 and height > viewHeight + 1
+		self.range = scrolls and height - viewHeight or 0
+		self:SetSize(math.max(1, form:GetWidth()), math.max(1, viewHeight, height))
+		child:SetSize(math.max(1, self:GetWidth() - 2 * inset), math.max(1, self:GetHeight() - 2 * inset))
+		view:UpdateScrollChildRect()
+		view:EnableMouseWheel(scrolls)
+		bar:SetFrameLevel(math.max(form:GetFrameLevel() + 30, (minLevel or 0) + 1))
+		bar:SetShown(scrolls)
+		MoveTo(self.offset)
+		if scrolls then
+			bar:SetVisibleExtentPercentage(viewHeight / height)
+			bar:SetPanExtentPercentage(math.min(1, 45 / self.range))
+			bar:SetScrollPercentage(self.offset / self.range, ScrollBoxConstants.NoScrollInterpolation)
+		end
+	end
+
+	bar:RegisterCallback(BaseScrollBoxEvents.OnScroll, function(_, percentage)
+		if body.range > 0 then MoveTo(percentage * body.range) end
+	end, body)
+	view:SetScript("OnMouseWheel", function(_, delta) bar:ScrollStepInDirection(-delta) end)
+	form:HookScript("OnSizeChanged", function() body:SetContentHeight(body.contentHeight, body.key, body.minLevel) end)
+	body:SetContentHeight(0)
+	return body
+end
+
 -- Wrapped text for a scroll page
 function AM.CreateParagraph(template, text, r, g, b)
 	local fs = UIParent:CreateFontString(nil, "OVERLAY", template or "GameFontHighlight")

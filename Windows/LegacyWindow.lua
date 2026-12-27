@@ -190,15 +190,16 @@ function AM:LegacyWindowRefresh()
 	for _, a in ipairs(panel.arrows) do a:Hide() end
 
 	-- Legacy Points available and level
-	page.Summary.max = legacy and legacy.max
-	local available = legacy and legacy.available or 0
+	local available, cap, level = AM.LegacyPoints(c)
+	available = available or 0
+	page.Summary.max = cap
 	local amount = LEGACY_POINTS_AMOUNT and LEGACY_POINTS_AMOUNT:format(available) or tostring(available)
 	if available > 0 then amount = "|cff20ff20" .. amount .. "|r" end
 	page.Summary.Label:SetText(LEGACY_POINTS_AVAILABLE and LEGACY_POINTS_AVAILABLE:format(amount) or ("Legacy Points available: " .. amount))
 	-- Points left to spend: glowing bar and a note under it
 	page.Summary.Glow:SetShown(available > 0)
 	page.Summary.Note:SetText(available > 0 and string.format("|cff20ff20%d %s to spend|r", available, available == 1 and "point" or "points") or "")
-	page.Summary.Shield.Points:SetText(legacy and legacy.level or "?")
+	page.Summary.Shield.Points:SetText(level or "?")
 
 	-- Tree cards
 	if not (legacy and legacy.trees[state.tree]) then state.tree = 1 end

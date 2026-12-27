@@ -3,6 +3,7 @@
 --     that holds it. Alts that do not own the item are not listed.
 --   * Recipes/patterns/plans/etc.: each alt that has the matching profession,
 --     and whether they already know it or can still learn it.
+--   * Class books and the Mages' untranslated scrolls: the same, for each alt of that class.
 local _, AM = ...
 
 local RECIPE_CLASS = Enum.ItemClass.Recipe
@@ -128,13 +129,100 @@ local function ProfessionName(skillLine, subClassID)
 		local p = c.profs and c.profs[skillLine]
 		if p and p.name then return p.name end
 	end
+	local name = C_TradeSkillUI and C_TradeSkillUI.GetTradeSkillDisplayName and C_TradeSkillUI.GetTradeSkillDisplayName(skillLine)
+	if name and name ~= "" then return name end
 	return C_Item.GetItemSubClassInfo(RECIPE_CLASS, subClassID) or "?"
 end
 
+local KNOWN = "|cff20ff20Known|r"
+local CAN_LEARN = "|cffffff00Can learn|r"
+local NOT_SCANNED = "|cff999999not scanned (log in)|r"
+
+local function AddHeader(tooltip, title)
+	tooltip:AddLine(" ")
+	tooltip:AddLine("|cff33ff99AltMaster|r — " .. title)
+end
+
+-- rows: { name=, rank=, status= }, highest rank first
+local function AddRows(tooltip, rows, emptyText)
+	if #rows == 0 then
+		tooltip:AddLine(emptyText, 0.6, 0.6, 0.6)
+		return
+	end
+	table.sort(rows, function(a, b) return a.rank > b.rank end)
+	for _, r in ipairs(rows) do
+		tooltip:AddDoubleLine(r.name .. " |cff808080(" .. r.rank .. ")|r", r.status)
+	end
+end
+
+local function ClassName(classFile)
+	return LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[classFile] or classFile
+end
+
+-- Book that teaches a class spell: each alt of the class, with its level
+local function AddClassBookInfo(tooltip, itemID)
+	local book = AM.CLASS_BOOKS[itemID]
+	if not book then return false end
+	local minLevel = select(5, C_Item.GetItemInfo(itemID)) or 0
+	local rows = {}
+	for _, c in pairs(AltMasterDB.chars) do
+		if c.class == book.class then
+			local level = c.level or 0
+			local status
+			if c.taught and c.taught.spells[book.spell] then
+				status = KNOWN
+			elseif level < minLevel then
+				status = string.format("|cffff8040Can learn at level %d|r", minLevel)
+			elseif not c.taught then
+				status = NOT_SCANNED
+			else
+				status = CAN_LEARN
+			end
+			table.insert(rows, { name = AM.ColoredName(c), status = status, rank = level })
+		end
+	end
+	AddHeader(tooltip, ClassName(book.class))
+	AddRows(tooltip, rows, "No alt of this class.")
+	return true
+end
+
+-- Untranslated scroll: each Mage, with its Comprehension skill (0 = not learned)
+local function AddScrollInfo(tooltip, itemID)
+	local required = AM.COMPREHENSION_SCROLLS[itemID]
+	if not required then return false end
+	local rows, title = {}, nil
+	for _, c in pairs(AltMasterDB.chars) do
+		if c.class == "MAGE" then
+			local rank = 0
+			for _, s in ipairs(c.skills and c.skills.rows or {}) do
+				if s.id == AM.COMPREHENSION and not s.header then
+					rank, title = s.rank or 0, s.name
+				end
+			end
+			local status
+			if not c.skills then
+				status = NOT_SCANNED
+			elseif rank == 0 then
+				status = "|cffff8040Comprehension not learned|r"
+			elseif rank < required then
+				status = string.format("|cffff8040Can decipher at %d (now %d)|r", required, rank)
+			else
+				status = "|cffffff00Can decipher|r"
+			end
+			table.insert(rows, { name = AM.ColoredName(c), status = status, rank = rank })
+		end
+	end
+	AddHeader(tooltip, title or "Comprehension")
+	AddRows(tooltip, rows, "No alt of this class.")
+	return true
+end
+
 local function AddRecipeInfo(tooltip, itemID, itemName, lines)
+	if AddScrollInfo(tooltip, itemID) or AddClassBookInfo(tooltip, itemID) then return true end
 	local _, _, _, _, _, classID, subClassID = C_Item.GetItemInfoInstant(itemID)
 	if classID ~= RECIPE_CLASS then return false end
-	local skillLine = AM.RECIPE_SUBCLASS_SKILL[subClassID]
+	local blueprint = AM.BLUEPRINTS[itemID]
+	local skillLine = blueprint and blueprint.skill or AM.RECIPE_SUBCLASS_SKILL[subClassID]
 	if not skillLine then return false end
 
 	local taught = TaughtName(itemName)
@@ -145,32 +233,31 @@ local function AddRecipeInfo(tooltip, itemID, itemName, lines)
 		local p = c.profs and c.profs[skillLine]
 		if p then
 			local status
-			if not p.recipes then
+			if blueprint and not c.taught then
+				status = NOT_SCANNED
+			elseif not blueprint and not p.recipes then
 				status = "|cff999999not scanned (open profession)|r"
 			else
-				local set = KnownSet(c, p)
-				if (taught and set.names[taught]) then
-					status = "|cff20ff20Known|r"
+				local known
+				if blueprint then
+					known = c.taught.spells[blueprint.spell]
+				else
+					known = taught and KnownSet(c, p).names[taught]
+				end
+				if known then
+					status = KNOWN
 				elseif required and (p.rank or 0) < required then
 					status = string.format("|cffff8040Can learn at %d (now %d)|r", required, p.rank or 0)
 				else
-					status = "|cffffff00Can learn|r"
+					status = CAN_LEARN
 				end
 			end
 			table.insert(rows, { name = AM.ColoredName(c), status = status, rank = p.rank or 0 })
 		end
 	end
 
-	tooltip:AddLine(" ")
-	tooltip:AddLine("|cff33ff99AltMaster|r — " .. ProfessionName(skillLine, subClassID))
-	if #rows == 0 then
-		tooltip:AddLine("No alt has this profession.", 0.6, 0.6, 0.6)
-	else
-		table.sort(rows, function(a, b) return a.rank > b.rank end)
-		for _, r in ipairs(rows) do
-			tooltip:AddDoubleLine(r.name .. " |cff808080(" .. r.rank .. ")|r", r.status)
-		end
-	end
+	AddHeader(tooltip, ProfessionName(skillLine, subClassID))
+	AddRows(tooltip, rows, "No alt has this profession.")
 	return true
 end
 

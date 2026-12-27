@@ -39,10 +39,11 @@ local function CreateLegacyCell(row)
 		if not legacy then self.text:SetText("|cff808080-|r"); self.flag:Hide(); return end
 		local shield = CreateAtlasMarkup("UI-Legacy-Points-icon-c60", 11, 15)
 		local text = shield .. " " .. LegacyTreesText(legacy)
-		local waiting = (legacy.available or 0) > 0
+		local available = AM.LegacyPoints(c) or 0
+		local waiting = available > 0
 		if waiting then
 			-- Points to spend: green "+N" and a green exclamation mark
-			text = text .. " |cff20ff20+" .. legacy.available .. "|r |TInterface\\OptionsFrame\\UI-OptionsFrame-NewFeatureIcon:12:12|t"
+			text = text .. " |cff20ff20+" .. available .. "|r |TInterface\\OptionsFrame\\UI-OptionsFrame-NewFeatureIcon:12:12|t"
 		end
 		self.text:SetText(text)
 		self.flag:SetShown(waiting)
@@ -53,9 +54,10 @@ local function CreateLegacyCell(row)
 		GameTooltip:AddLine(LEGACY_TREE_FRAME_TITLE or "Legacy")
 		local legacy = self.char.legacy
 		if legacy then
-			if legacy.level then GameTooltip:AddDoubleLine("Legacy level", legacy.level, 1, 0.82, 0, 1, 1, 1) end
+			local available, _, level = AM.LegacyPoints(self.char)
+			if level then GameTooltip:AddDoubleLine("Legacy level", level, 1, 0.82, 0, 1, 1, 1) end
 			GameTooltip:AddDoubleLine("Legacy Points spent", legacy.spent or 0, 1, 0.82, 0, 1, 1, 1)
-			GameTooltip:AddDoubleLine("Legacy Points available", legacy.available or 0, 1, 0.82, 0, 0.2, 1, 0.2)
+			GameTooltip:AddDoubleLine("Legacy Points available", available or 0, 1, 0.82, 0, 0.2, 1, 0.2)
 			local names = { LEGACY_TREE_PROFESSIONS or "Professions", LEGACY_TREE_ADVENTURE or "Adventure", LEGACY_TREE_PROGRESSION or "Progression" }
 			for i, name in ipairs(names) do
 				local tree = legacy.trees[i]
