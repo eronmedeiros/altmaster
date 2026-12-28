@@ -59,7 +59,6 @@ local function AddTotalsTooltip(totals)
 	Line("Earned", totals.earned)
 	Line("Spent", -totals.spent)
 	Line("Result", totals.net)
-	if totals.transfers ~= 0 then Line(AM.GoldTransfersCount() and "Included: between your characters" or "Between your characters", totals.transfers) end
 	if totals.untracked ~= 0 then Line("Not tracked", totals.untracked) end
 end
 
