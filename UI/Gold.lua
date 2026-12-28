@@ -229,12 +229,29 @@ local function CreateDetail(panel)
 	head.inc:SetText("In")
 	head.out:SetText("Out")
 	d.lines = {}
-	for i, def in ipairs(AM.GOLD_CATEGORIES) do
-		d.lines[i] = Line(-28 - i * LINE_H, "GameFontHighlightSmall")
-		d.lines[i].label:SetText(def.label)
-		if def.transfer or def.untracked then d.lines[i].label:SetTextColor(0.6, 0.6, 0.6) end
+	local y = -28
+	local function NextLine(template)
+		y = y - LINE_H
+		return Line(y, template)
 	end
-	local bottom = -28 - (#AM.GOLD_CATEGORIES + 1) * LINE_H
+	-- The total goes after the categories that count as earned or spent, before the others
+	local function AddTotal()
+		d.total = NextLine("GameFontNormalSmall")
+		d.total.label:SetText("Total")
+		local rule = d:CreateTexture(nil, "ARTWORK")
+		rule:SetColorTexture(1, 0.82, 0, 0.25)
+		rule:SetHeight(1)
+		rule:SetPoint("TOPLEFT", 8, y + 2)
+		rule:SetPoint("TOPRIGHT", -8, y + 2)
+	end
+	for i, def in ipairs(AM.GOLD_CATEGORIES) do
+		local apart = def.transfer or def.untracked
+		if apart and not d.total then AddTotal() end
+		d.lines[i] = NextLine("GameFontHighlightSmall")
+		d.lines[i].label:SetText(def.label)
+		if apart then d.lines[i].label:SetTextColor(0.6, 0.6, 0.6) end
+	end
+	local bottom = y - LINE_H
 	d.chartTop = 24 - bottom
 
 	d.chartTitle = AM.CreateText(d, "GameFontDisableSmall", "LEFT", DETAIL_W - 16)
@@ -276,6 +293,8 @@ local function RefreshDetail(d, chars, period)
 		d.lines[i].inc:SetText(Plain(totals.inc[def.key], "|cff20ff20"))
 		d.lines[i].out:SetText(Plain(totals.out[def.key], "|cffff5050"))
 	end
+	d.total.inc:SetText(Plain(totals.earned, "|cff20ff20"))
+	d.total.out:SetText(Plain(totals.spent, "|cffff5050"))
 	d.reset:SetEnabled(selected ~= nil)
 
 	d.chartTitle:SetText(string.format("Result of the last %d %ss", BARS, Kind()))
