@@ -106,6 +106,7 @@ local DEFAULTS = {
 		mailAltList = true,          -- mailbox: arrow in the "To:" box that lists your characters
 		inventoryCharSort = "name",  -- Inventory tab: character list order (name, level, free)
 		goldPeriod = "day",          -- Gold tab: day, week or month
+		goldTransfers = true,        -- Gold tab: gold moved between the player's characters counts as earned and spent
 		guildCharSort = "name",      -- Guild Bank tab: character list order (name, level)
 		inventorySplit = { bags = false, bank = false, mail = false }, -- sections split per bag/letter
 		guildSections = true,        -- Guild tab: one section per guild bank tab

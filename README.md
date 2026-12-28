@@ -91,7 +91,8 @@ ESC closes one window at a time: the profession window first, then the AltMaster
 - Columns: **Earned**, **Spent**, **Result** (earned minus spent), **Transfers** (gold moved between your characters) and **Balance** (gold at the end of the period).
 - Right side: the gold in and out by category with the total (the same as Earned and Spent), and a chart with the result of the last 14 periods (hover a bar for its numbers, click it to show that period). It shows every character together; click a character to see only that one; click it again, or anywhere on the tab outside the list's characters and the controls, to go back to all of them. The chart is hidden when the window is too short for it.
 - Categories: loot, quests, merchants, repairs, auction house, training, respecs, flights, mail (postage included), trades, guild bank and other. The game does not say why the gold changed: AltMaster goes by the window that is open and the letters taken or sent, so a few changes can land in the wrong category. The totals are always right.
-- **Between your characters** (mail between them, account bank) and **Not tracked** (changed while AltMaster was not recording) are not part of the result.
+- **Between your characters** (mail between them, account bank) counts as spent by the character that sends the gold and earned by the one that gets it. Turn off **Count transfers in the Gold tab** in the options to leave it out of Earned, Spent and Result.
+- **Not tracked** (changed while AltMaster was not recording) is never part of the result.
 - **Reset history**: right-click a character, or select it and use the button. It asks first, and erases everything recorded for that character. Removing a character from AltMaster erases it too.
 
 ### Talents window
@@ -141,6 +142,7 @@ Options > AddOns > **AltMaster** (or `/am options`), or the **Settings** side ta
 | Shortcuts | Key to open AltMaster | none |
 | General module | **Enable General module** | on |
 | General module | Show experience, location, gold, mail, talents, Legacy points, respec cost, transmog, last login (Characters tab columns, one option each) | on |
+| General module | Count transfers in the Gold tab (gold moved between your characters is part of Earned, Spent and Result) | on |
 | Professions module | **Enable Professions module** | on |
 | Professions module | Show recipe status for alts (recipe tooltips) | on |
 | Professions module | Reagents from All Characters in the game's profession window | on |

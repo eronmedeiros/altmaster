@@ -48,7 +48,7 @@ local COLS = {
 	{ key = "spent", label = "Spent", width = 95, justify = "RIGHT", descFirst = true, value = function(e) return e.totals.spent end },
 	{ key = "net", label = "Result", title = "Result: earned minus spent", width = 95, justify = "RIGHT", descFirst = true,
 		value = function(e) return e.totals.net end },
-	{ key = "transfers", label = "Transfers", title = "Transfers between your characters (not in the result)", width = 95,
+	{ key = "transfers", label = "Transfers", width = 95,
 		justify = "RIGHT", descFirst = true, value = function(e) return e.totals.transfers end },
 	{ key = "balance", label = "Balance", title = "Gold at the end of the period", width = 100, justify = "RIGHT", descFirst = true,
 		value = function(e) return e.balance end },
@@ -59,7 +59,7 @@ local function AddTotalsTooltip(totals)
 	Line("Earned", totals.earned)
 	Line("Spent", -totals.spent)
 	Line("Result", totals.net)
-	if totals.transfers ~= 0 then Line("Between your characters", totals.transfers) end
+	if totals.transfers ~= 0 then Line(AM.GoldTransfersCount() and "Included: between your characters" or "Between your characters", totals.transfers) end
 	if totals.untracked ~= 0 then Line("Not tracked", totals.untracked) end
 end
 
@@ -216,12 +216,15 @@ local function CreateDetail(panel)
 
 	local function Line(y, template)
 		local line = {}
+		function line:SetY(newY)
+			self.label:SetPoint("TOPLEFT", 8, newY)
+			self.inc:SetPoint("TOPLEFT", 134, newY)
+			self.out:SetPoint("TOPLEFT", 210, newY)
+		end
 		line.label = AM.CreateText(d, template, "LEFT", 128)
-		line.label:SetPoint("TOPLEFT", 8, y)
 		line.inc = AM.CreateText(d, template, "RIGHT", 72)
-		line.inc:SetPoint("TOPLEFT", 134, y)
 		line.out = AM.CreateText(d, template, "RIGHT", 72)
-		line.out:SetPoint("TOPLEFT", 210, y)
+		line:SetY(y)
 		return line
 	end
 	local head = Line(-28, "GameFontDisableSmall")
@@ -229,29 +232,38 @@ local function CreateDetail(panel)
 	head.inc:SetText("In")
 	head.out:SetText("Out")
 	d.lines = {}
-	local y = -28
-	local function NextLine(template)
-		y = y - LINE_H
-		return Line(y, template)
-	end
-	-- The total goes after the categories that count as earned or spent, before the others
-	local function AddTotal()
-		d.total = NextLine("GameFontNormalSmall")
-		d.total.label:SetText("Total")
-		local rule = d:CreateTexture(nil, "ARTWORK")
-		rule:SetColorTexture(1, 0.82, 0, 0.25)
-		rule:SetHeight(1)
-		rule:SetPoint("TOPLEFT", 8, y + 2)
-		rule:SetPoint("TOPRIGHT", -8, y + 2)
-	end
 	for i, def in ipairs(AM.GOLD_CATEGORIES) do
-		local apart = def.transfer or def.untracked
-		if apart and not d.total then AddTotal() end
-		d.lines[i] = NextLine("GameFontHighlightSmall")
+		d.lines[i] = Line(0, "GameFontHighlightSmall")
 		d.lines[i].label:SetText(def.label)
-		if apart then d.lines[i].label:SetTextColor(0.6, 0.6, 0.6) end
 	end
-	local bottom = y - LINE_H
+	d.total = Line(0, "GameFontNormalSmall")
+	d.total.label:SetText("Total")
+	d.rule = d:CreateTexture(nil, "ARTWORK")
+	d.rule:SetColorTexture(1, 0.82, 0, 0.25)
+	d.rule:SetHeight(1)
+	-- The total goes after the categories that count as earned or spent, before the others
+	-- (transfers move with their option)
+	function d:PlaceLines()
+		local y = -28
+		local function Place(line)
+			y = y - LINE_H
+			line:SetY(y)
+		end
+		local totalPlaced = false
+		for i, def in ipairs(AM.GOLD_CATEGORIES) do
+			local apart = def.untracked or (def.transfer and not AM.GoldTransfersCount())
+			if apart and not totalPlaced then
+				totalPlaced = true
+				Place(self.total)
+				self.rule:SetPoint("TOPLEFT", 8, y + 2)
+				self.rule:SetPoint("TOPRIGHT", -8, y + 2)
+			end
+			Place(self.lines[i])
+			local shade = apart and 0.6 or 1
+			self.lines[i].label:SetTextColor(shade, shade, shade)
+		end
+	end
+	local bottom = -28 - (#AM.GOLD_CATEGORIES + 2) * LINE_H
 	d.chartTop = 24 - bottom
 
 	d.chartTitle = AM.CreateText(d, "GameFontDisableSmall", "LEFT", DETAIL_W - 16)
@@ -293,6 +305,7 @@ local function RefreshDetail(d, chars, period)
 		d.lines[i].inc:SetText(Plain(totals.inc[def.key], "|cff20ff20"))
 		d.lines[i].out:SetText(Plain(totals.out[def.key], "|cffff5050"))
 	end
+	d:PlaceLines()
 	d.total.inc:SetText(Plain(totals.earned, "|cff20ff20"))
 	d.total.out:SetText(Plain(totals.spent, "|cffff5050"))
 	d.reset:SetEnabled(selected ~= nil)
@@ -366,9 +379,8 @@ local function Create(panel)
 	panel.total = AM.CreateText(panel, "GameFontHighlight", "LEFT")
 	panel.total:SetPoint("BOTTOMLEFT", 4, 18)
 	panel.total:SetPoint("RIGHT", panel.detail, "LEFT", -8, 0)
-	local hint = AM.CreateText(panel, "GameFontDisableSmall", "LEFT")
-	hint:SetPoint("BOTTOMLEFT", 2, 0)
-	hint:SetText("Recorded while each character is played. Gold moved between your characters is not in the result.")
+	panel.hint = AM.CreateText(panel, "GameFontDisableSmall", "LEFT")
+	panel.hint:SetPoint("BOTTOMLEFT", 2, 0)
 end
 
 local function Refresh(panel)
@@ -378,6 +390,15 @@ local function Refresh(panel)
 	panel.period:SetText(period.label)
 	panel.next:SetEnabled(state.offset < 0)
 	panel.now:SetShown(state.offset < 0)
+
+	local counted = AM.GoldTransfersCount()
+	panel.hint:SetText("Recorded while each character is played. Gold moved between your characters is "
+		.. (counted and "included" or "not included") .. " in Earned, Spent and Result (see Settings).")
+	for _, col in ipairs(COLS) do
+		if col.key == "transfers" then
+			col.title = "Transfers between your characters (" .. (counted and "included" or "not included") .. " in the result)"
+		end
+	end
 
 	local chars, entries = AM:IterateChars(), {}
 	for _, c in ipairs(chars) do

@@ -7,8 +7,8 @@
 -- (merchant, auction house, mailbox...) and from the letters taken and sent.
 local _, AM = ...
 
--- transfer: gold moved between the player's own characters. untracked: changed while AltMaster
--- was not recording. Neither counts as earned or spent.
+-- transfer: gold moved between the player's own characters; counts as earned and spent unless the
+-- option goldTransfers is off. untracked: changed while AltMaster was not recording; never counts.
 AM.GOLD_CATEGORIES = {
 	{ key = "loot", label = "Loot" },
 	{ key = "quests", label = "Quests" },
@@ -303,9 +303,16 @@ function AM.GoldPeriod(kind, offset)
 	return { first = AM.GoldDayKey(first), last = AM.GoldDayKey(last), label = label }
 end
 
+-- Whether gold moved between the player's characters is part of earned and spent (option)
+function AM.GoldTransfersCount()
+	return AltMasterDB.settings.goldTransfers ~= false
+end
+
 -- Totals of some characters in a period: { inc=, out= (by category), earned=, spent=, net=,
--- transfers=, untracked=, any= }. net + transfers + untracked = how much the money changed.
+-- transfers=, untracked=, any= }. How much the money changed = net + untracked, plus transfers
+-- when they are not counted in earned and spent.
 function AM.GoldTotals(chars, period)
+	local countTransfers = AM.GoldTransfersCount()
 	local t = { inc = {}, out = {}, earned = 0, spent = 0, transfers = 0, untracked = 0 }
 	for _, c in ipairs(chars) do
 		for key, day in pairs(c.gold and c.gold.days or {}) do
@@ -320,9 +327,10 @@ function AM.GoldTotals(chars, period)
 		local inc, out = t.inc[def.key] or 0, t.out[def.key] or 0
 		if def.transfer then
 			t.transfers = t.transfers + inc - out
-		elseif def.untracked then
+		end
+		if def.untracked then
 			t.untracked = t.untracked + inc - out
-		else
+		elseif not def.transfer or countTransfers then
 			t.earned, t.spent = t.earned + inc, t.spent + out
 		end
 	end
