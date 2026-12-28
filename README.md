@@ -26,7 +26,7 @@ Other ways to open AltMaster (options section **Shortcuts**):
 The AltMaster window opens at 70% of the screen's width and height, in the top left corner where the game opens its own windows (Character, Friends, Spellbook). Move it by dragging its title and resize it by dragging the grip in its bottom right corner; the size and position are saved. **Lock AltMaster window** in the options keeps it where it is (no moving, no resizing); **Reset window size and position** restores the defaults.
 
 **Side tabs** on the right edge of the window, drawn like the game's profession window tabs:
-- **About AltMaster** (AltMaster's icon): what the addon does, each module and whether it is on, the commands and a few tips.
+- **About AltMaster** (AltMaster's icon): what the addon does, each module and whether it is on, the commands, a few tips and the link to report a bug.
 - **Settings** (gear): the same options as Options > AddOns > AltMaster, in the same sections. A change made in one place shows in the other. Options of a module that is off are greyed out. If every module is off, the window opens on this tab.
 
 Click a bottom tab to go back to the characters' data.
@@ -201,6 +201,10 @@ Data is saved per character when you play it:
 | Guild bank | When you open the guild bank (every tab the character can view) |
 | Talents, Legacy trees | Login and whenever talents or the active specialization change |
 | Respec cost | When the class trainer asks to confirm a talent or Legacy respec (it can be canceled), and when a respec is paid |
+
+## Reporting bugs
+
+Open an issue at https://github.com/eronmedeiros/altmaster/issues with what you were doing, what happened and the error message, if there was one. The link is also in the About tab, ready to copy.
 
 ## Limitations
 

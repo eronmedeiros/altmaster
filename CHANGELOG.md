@@ -4,6 +4,7 @@
 
 - **Gold tab** (new): how much gold each character earned and spent per day, week or month, where it came from and went to (loot, quests, merchants, repairs, auction house, training, respecs, flights, mail, trades, guild bank), and a chart of the last periods. Gold moved between your own characters is shown apart, so it does not count as profit or loss. The history starts with this version.
 - **Gold tab**: the gold history of a character can be erased (right-click it, or select it and click **Reset history**).
+- **About tab**: a link to report bugs on GitHub, ready to copy.
 
 ## 1.1.1 - 2026-12-27
 

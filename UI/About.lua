@@ -2,6 +2,7 @@
 local _, AM = ...
 
 local GREY = { 0.6, 0.6, 0.6 }
+local ISSUES_URL = "https://github.com/eronmedeiros/altmaster/issues"
 
 -- What each module does (shown with its on/off state)
 local MODULES = {
@@ -44,6 +45,33 @@ local function Header(sp, text, gap)
 	line:SetHeight(1)
 	line:SetColorTexture(1, 0.82, 0, 0.25)
 	sp:Add(line, { gap = 4, height = 1, fill = true })
+end
+
+-- A link to copy: addons cannot open the browser. A click selects it all; typing does not change it.
+local function CreateLinkBox(url)
+	local box = CreateFrame("EditBox", nil, UIParent, "InputBoxTemplate")
+	box:SetSize(380, 20)
+	box:SetAutoFocus(false)
+	box:SetText(url)
+	box:SetCursorPosition(0)
+	box:SetScript("OnTextChanged", function(self, userInput)
+		if userInput then
+			self:SetText(url)
+			self:HighlightText()
+		end
+	end)
+	box:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
+	box:SetScript("OnEditFocusLost", function(self) self:HighlightText(0, 0) end)
+	box:SetScript("OnMouseUp", function(self) self:HighlightText() end)
+	box:SetScript("OnEnterPressed", box.ClearFocus)
+	box:SetScript("OnEscapePressed", box.ClearFocus)
+	box:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:AddLine("Click to select the link, then press Ctrl+C to copy it")
+		GameTooltip:Show()
+	end)
+	box:SetScript("OnLeave", GameTooltip_Hide)
+	return box
 end
 
 local function Create(page)
@@ -106,6 +134,13 @@ local function Create(page)
 	}) do
 		sp:Add(AM.CreateParagraph("GameFontHighlight", "•  " .. line), { gap = 6, indent = 12, fill = true })
 	end
+
+	-- Bug reports
+	Header(sp, "Found a bug?")
+	sp:Add(AM.CreateParagraph("GameFontHighlight",
+		"Please report it on GitHub: say what you were doing, what happened and, if there was one, the error message. Click the link, press Ctrl+C to copy it and paste it in your browser:"),
+		{ gap = 8, fill = true })
+	sp:Add(CreateLinkBox(ISSUES_URL), { gap = 8, indent = 18, height = 20 })
 
 	-- Shortcut to the Settings tab
 	local settings = AM.CreateButton(sp.content, "Open Settings", 160, function() AM:ShowSidePage("settings") end)
