@@ -9,7 +9,7 @@ A World of Warcraft **Forever** addon (client 1.60.x, `## Interface: 16001`) to 
 | Command | Action |
 |---|---|
 | `/am` or `/altmaster` | Toggle the main window |
-| `/am xp` · `/am prof` · `/am inv` · `/am guild` | Open a specific tab |
+| `/am xp` · `/am prof` · `/am inv` · `/am guild` · `/am gold` | Open a specific tab |
 | `/am minimap` | Show/hide the minimap button |
 | `/am options` | Open AltMaster's options |
 | `/am help` | List the commands |
@@ -86,6 +86,14 @@ ESC closes one window at a time: the profession window first, then the AltMaster
 - The bank belongs to the guild: all characters of the same guild show the same data. It is recorded when a character opens the guild bank: AltMaster asks the server for each tab the character can view, one at a time, and reads it again when items move. Tabs the character cannot view keep what another character recorded.
 - Item tooltips also list the guild banks that hold the item.
 
+### Gold tab
+- Gold earned and spent by each character per **Day**, **Week** (Monday to Sunday) or **Month**; the arrows go to earlier periods. Days follow the computer's clock.
+- Columns: **Earned**, **Spent**, **Result** (earned minus spent), **Transfers** (gold moved between your characters) and **Balance** (gold at the end of the period).
+- Right side: the gold in and out by category, and a chart with the result of the last 14 periods (hover a bar for its numbers, click it to show that period). It shows every character together; click a character to see only that one; click it again, or anywhere on the tab outside the list's characters and the controls, to go back to all of them. The chart is hidden when the window is too short for it.
+- Categories: loot, quests, merchants, repairs, auction house, training, respecs, flights, mail (postage included), trades, guild bank and other. The game does not say why the gold changed: AltMaster goes by the window that is open and the letters taken or sent, so a few changes can land in the wrong category. The totals are always right.
+- **Between your characters** (mail between them, account bank) and **Not tracked** (changed while AltMaster was not recording) are not part of the result.
+- **Reset history**: right-click a character, or select it and use the button. It asks first, and erases everything recorded for that character. Removing a character from AltMaster erases it too.
+
 ### Talents window
 - Opened from the Talents column of the Characters tab. The game's Talents window only shows the logged-in character, so AltMaster rebuilds it from the saved talents, following the game's Forever Talents window: same size and art, class background, the three trees side by side with their header (icon, name, points spent), square talent buttons with their rank (yellow = maxed, green = partly spent, grey = no points in it; unspent points are shown in green in the unspent points box), arrows between talents, the unspent points box and the Primary/Secondary tabs (checkmark on the active one).
 - Read-only: talent tooltips show the spell and the rank; shift-click links the spell. **Copy loadout** shows the loadout as text, ready to import in the game.
@@ -123,7 +131,7 @@ Options > AddOns > **AltMaster** (or `/am options`), or the **Settings** side ta
 
 | Section | Option | Default |
 |---|---|---|
-| Window | Opening tab: the tab shown every time AltMaster is opened (Characters, Professions, Inventory, Guild Bank, About, Settings or Last tab used) | Characters |
+| Window | Opening tab: the tab shown every time AltMaster is opened (Characters, Professions, Inventory, Guild Bank, Gold, About, Settings or Last tab used) | Characters |
 | Window | Lock AltMaster window (no moving, no resizing) | off |
 | Window | Window scale (70%–150%), one option per window: main, profession, Character Info, Talents and Legacy | 100% |
 | Shortcuts | Hide minimap button | off |
@@ -154,7 +162,7 @@ Each module can be turned off. A module that is off records nothing, its tabs an
 
 | Module | What it covers |
 |---|---|
-| General | Characters tab: XP and rested XP, gold, location, talents and Legacy, transmog; the characters' faces on the world map; the stats, reputation, skills, PvP, currency and statistics of the Character Info window |
+| General | Characters tab: XP and rested XP, gold, location, talents and Legacy, transmog; the Gold tab; the characters' faces on the world map; the stats, reputation, skills, PvP, currency and statistics of the Character Info window |
 | Professions | Professions tab: profession levels, recipes, AltMaster's profession window, recipe tooltips, Reagents from All Characters |
 | Inventory | Inventory tab: bags, bank, equipment and equipment sets, mail, auctions, the Character Info window, item count tooltips |
 | Guild Bank | Guild Bank tab: guild banks, guild bank counts in item tooltips |
@@ -179,6 +187,7 @@ Data is saved per character when you play it:
 | Data | When it is recorded |
 |---|---|
 | Level, XP, rested XP, gold, location | Login and on change (logout only saves the timestamp: the client reports 0 for XP and gold while logging out) |
+| Gold history | Every time the gold changes (starts with the first login with this version) |
 | Position on the world map | Login, zone change and every 10 seconds (not inside instances: the last outdoor position is kept) |
 | Profession levels | Login and on skill change |
 | Transmog on/off | When talking to a transmog NPC |

@@ -5,9 +5,10 @@ local GREY = { 0.6, 0.6, 0.6 }
 
 -- What each module does (shown with its on/off state)
 local MODULES = {
-	{ key = "general", title = "General", tab = "Characters tab", lines = {
+	{ key = "general", title = "General", tab = "Characters and Gold tabs", lines = {
 		"Level, XP bar and rested XP, with the time until each character is fully rested.",
 		"Gold, location, last login, mail waiting, talents and Legacy, and transmog.",
+		"Gold earned and spent by each character per day, week or month, and where it came from.",
 		"Talents and Legacy windows for any character, rebuilt from the saved data.",
 		"The other characters' faces on the world map, where each one was last seen.",
 	} },
@@ -30,7 +31,7 @@ local MODULES = {
 
 local COMMANDS = {
 	{ "/am", "open or close this window" },
-	{ "/am xp  ·  /am prof  ·  /am inv  ·  /am guild", "open a tab" },
+	{ "/am xp  ·  /am prof  ·  /am inv  ·  /am guild  ·  /am gold", "open a tab" },
 	{ "/am minimap", "show or hide the minimap button" },
 	{ "/am options", "open the options in the game's Options window" },
 }

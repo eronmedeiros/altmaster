@@ -119,7 +119,7 @@ AM.OPTION_SECTIONS = {
 
 	{ title = "General module", items = {
 		{ kind = "checkbox", tbl = Modules, key = "general", module = "general", default = true, label = "Enable General module",
-			tooltip = "Characters tab: XP and rested XP, gold, location, talents, Legacy and transmog, plus the characters' faces on the world map." .. OFF_NOTE,
+			tooltip = "Characters tab: XP and rested XP, gold, location, talents, Legacy and transmog. Gold tab: gold earned and spent. Plus the characters' faces on the world map." .. OFF_NOTE,
 			onChange = ModuleChanged("general") },
 		ColumnOption("experience", "Show experience", "the Experience, Rested and Full in columns (XP bar, rested XP and the time until fully rested)"),
 		ColumnOption("location", "Show location", "the Location column"),

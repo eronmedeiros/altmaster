@@ -6,7 +6,7 @@ AM.panelOrder = {}
 AM.sidePages = {}
 
 -- Module (Options page) each tab belongs to
-local PANEL_MODULE = { characters = "general", professions = "professions", inventory = "inventory", guild = "guild" }
+local PANEL_MODULE = { characters = "general", professions = "professions", inventory = "inventory", guild = "guild", gold = "general" }
 
 -- Registers a bottom tab. def = { key=, label=, create=function(panel), refresh=function(panel) }
 function AM:RegisterPanel(def)
@@ -378,6 +378,7 @@ AM.START_TABS = {
 	{ key = "professions", label = "Professions" },
 	{ key = "inventory", label = "Inventory" },
 	{ key = "guild", label = "Guild Bank" },
+	{ key = "gold", label = "Gold" },
 	{ key = "about", label = "About AltMaster" },
 	{ key = "settings", label = "Settings" },
 	{ key = "last", label = "Last tab used" },
@@ -451,11 +452,13 @@ SlashCmdList.ALTMASTER = function(msg)
 		AM:ShowPanel("inventory")
 	elseif msg == "guild" or msg == "gbank" then
 		AM:ShowPanel("guild")
+	elseif msg == "gold" then
+		AM:ShowPanel("gold")
 	elseif msg == "options" or msg == "config" then
 		AM:OpenOptions()
 	elseif msg == "help" then
 		AM.Print("/am - toggle the window")
-		AM.Print("/am xp | prof | inv | guild - open a specific tab")
+		AM.Print("/am xp | prof | inv | guild | gold - open a specific tab")
 		AM.Print("/am minimap - show/hide the minimap button")
 		AM.Print("/am options - open AltMaster's options")
 	else
@@ -465,7 +468,7 @@ end
 
 -- Remove a character (right-click in the lists)
 StaticPopupDialogs["ALTMASTER_DELETE_CHAR"] = {
-	text = "Remove %s from AltMaster?\nThe data comes back the next time you log in with this character.",
+	text = "Remove %s from AltMaster?\nThe data comes back the next time you log in with this character, except its gold history.",
 	button1 = YES,
 	button2 = NO,
 	OnAccept = function(_, guid) AM:DeleteChar(guid) end,

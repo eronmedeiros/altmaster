@@ -80,18 +80,9 @@ hooksecurefunc("SendMail", function(recipient) pending = recipient end)
 
 AM:On("MAIL_SEND_SUCCESS", function()
 	if not pending then return end
-	local name, realm = pending:match("^([^%-]+)%-?(.*)$")
+	local c = AM:FindChar(pending)
 	pending = nil
-	if not name then return end
-	local me = AM:GetChar()
-	realm = (realm ~= "" and realm) or (me and me.realm)
-	name = name:lower()
-	for _, c in pairs(AltMasterDB.chars) do
-		if c.name and c.name:lower() == name and (c.realm or ""):gsub("%s", "") == (realm or ""):gsub("%s", "") then
-			c.mailSentAt = time()
-			return
-		end
-	end
+	if c then c.mailSentAt = time() end
 end)
 
 AM:On("MAIL_FAILED", function() pending = nil end)

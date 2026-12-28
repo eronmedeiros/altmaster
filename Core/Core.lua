@@ -105,6 +105,7 @@ local DEFAULTS = {
 		tooltipGuild = true,         -- item tooltips: count in each guild bank
 		mailAltList = true,          -- mailbox: arrow in the "To:" box that lists your characters
 		inventoryCharSort = "name",  -- Inventory tab: character list order (name, level, free)
+		goldPeriod = "day",          -- Gold tab: day, week or month
 		guildCharSort = "name",      -- Guild Bank tab: character list order (name, level)
 		inventorySplit = { bags = false, bank = false, mail = false }, -- sections split per bag/letter
 		guildSections = true,        -- Guild tab: one section per guild bank tab
@@ -149,7 +150,7 @@ function AM:OnModuleChanged(key)
 	if on and self.playerGUID and self:GetChar() then
 		-- Record now what can be read without visiting anything
 		if key == "general" then
-			self:ScanBasics(); self:ScanXP(); self:ScanPosition(); self:ScanTalents()
+			self:ScanBasics(); self:ScanXP(); self:ScanPosition(); self:ScanTalents(); self:SyncGold()
 		elseif key == "professions" then
 			self:ScanProfessions(); self:ScanTaught()
 		elseif key == "inventory" then
@@ -177,6 +178,20 @@ function AM:IterateChars()
 		table.insert(list, c)
 	end
 	return list
+end
+
+-- The saved character with this name, "Name" or "Name-Realm" (no realm: the logged-in one's)
+function AM:FindChar(fullName)
+	local name, realm = (fullName or ""):match("^([^%-]+)%-?(.*)$")
+	if not name then return nil end
+	local me = self:GetChar()
+	realm = (realm ~= "" and realm) or (me and me.realm)
+	name = name:lower()
+	for _, c in pairs(AltMasterDB.chars) do
+		if c.name and c.name:lower() == name and (c.realm or ""):gsub("%s", "") == (realm or ""):gsub("%s", "") then
+			return c
+		end
+	end
 end
 
 function AM:DeleteChar(guid)

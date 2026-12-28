@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0 - 2026-12-28
+
+- **Gold tab** (new): how much gold each character earned and spent per day, week or month, where it came from and went to (loot, quests, merchants, repairs, auction house, training, respecs, flights, mail, trades, guild bank), and a chart of the last periods. Gold moved between your own characters is shown apart, so it does not count as profit or loss. The history starts with this version.
+- **Gold tab**: the gold history of a character can be erased (right-click it, or select it and click **Reset history**).
+
 ## 1.1.1 - 2026-12-27
 
 - Fixed a Lua error ("attempt to compare local 'numeric', a secret number value") in dungeons: while the game hides the character's stats from addons, the last recorded ones are kept, and they are recorded again afterwards.
