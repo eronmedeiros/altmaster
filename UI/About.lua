@@ -2,7 +2,7 @@
 local _, AM = ...
 
 local GREY = { 0.6, 0.6, 0.6 }
-local ISSUES_URL = "https://github.com/eronmedeiros/altmaster/issues"
+local ISSUES_URL = "https://github.com/eronmedeiros/altmaster/issues/new"
 
 -- What each module does (shown with its on/off state)
 local MODULES = {
