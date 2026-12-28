@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1 - 2026-12-27
+
+- Fixed a Lua error ("attempt to compare local 'numeric', a secret number value") in dungeons: while the game hides the character's stats from addons, the last recorded ones are kept, and they are recorded again afterwards.
+
 ## 1.1.0 - 2026-12-27
 
 - **Reagents from All Characters** no longer becomes tiny on recipes with many reagents: it keeps its normal size, and the whole recipe panel scrolls when it does not fit (the game's window and AltMaster's).

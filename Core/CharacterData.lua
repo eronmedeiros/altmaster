@@ -233,6 +233,23 @@ end
 -- game's. Values include the buffs active when they are recorded.
 local statLine
 
+local function IsSecret(value)
+	return issecretvalue ~= nil and issecretvalue(value)
+end
+
+-- In some situations (e.g. in a dungeon while the group fights, even when the player is not
+-- in combat) the game hides the stats from addons: they come as secret values, which raise
+-- an error when compared and must not be saved.
+local function StatsAreSecret()
+	local secrets = C_Secrets
+	if not secrets then return false end
+	return (secrets.ShouldUnitStatsBeSecret and secrets.ShouldUnitStatsBeSecret())
+		or (secrets.ShouldUnitHealthMaxBeSecret and secrets.ShouldUnitHealthMaxBeSecret("player"))
+		or (secrets.ShouldUnitPowerMaxBeSecret and secrets.ShouldUnitPowerMaxBeSecret("player"))
+		or false
+end
+
+-- Returns the number and the line; the third value is true when the game hid any of it
 local function ReadStatLine(info, unit, id)
 	local f = statLine
 	f.tooltip, f.tooltip2, f.tooltip3, f.onEnterFunc, f.numericValue = nil, nil, nil, nil, nil
@@ -241,9 +258,14 @@ local function ReadStatLine(info, unit, id)
 	local ok, numeric = pcall(info.updateFunc, f, unit, id)
 	if not ok then return nil end
 	local label = f.Label and f.Label:GetText()
+	local value = f.Value and f.Value:GetText()
+	if IsSecret(numeric) or IsSecret(label) or IsSecret(value)
+		or IsSecret(f.tooltip) or IsSecret(f.tooltip2) or IsSecret(f.tooltip3) then
+		return nil, nil, true
+	end
 	if label then label = label:gsub(":%s*$", "") end
 	return numeric, {
-		label = label, value = f.Value and f.Value:GetText(),
+		label = label, value = value,
 		tooltip = f.tooltip, tooltip2 = f.tooltip2, tooltip3 = f.tooltip3,
 	}
 end
@@ -256,8 +278,10 @@ local RESISTANCES = {
 	{ "DAMAGE_SCHOOL6", 5, "UI-Character-Info-Resistance-Shadow" },
 }
 
+-- Returns true when the game hides the stats at the moment: the last recorded ones are kept
 function AM:ScanStats()
 	if not Ready() or not (PAPERDOLL_STATCATEGORIES and PAPERDOLL_STATINFO) then return end
+	if StatsAreSecret() then return true end
 	if not statLine then
 		local ok, f = pcall(CreateFrame, "Frame", nil, UIParent, "CharacterStatFrameTemplate")
 		if not ok or not f or not f.Label then return end
@@ -276,7 +300,12 @@ function AM:ScanStats()
 					show = ok and result
 				end
 				if show then
-					local numeric, line = ReadStatLine(info, "player", stat.id)
+					local numeric, line, secret = ReadStatLine(info, "player", stat.id)
+					if secret then
+						-- A text that held a secret value may stay secret: use a new line next time
+						statLine = nil
+						return true
+					end
 					if line and line.label and line.label ~= "" and not (stat.hideAt ~= nil and numeric == stat.hideAt) then
 						table.insert(lines, line)
 					end
@@ -293,6 +322,7 @@ function AM:ScanStats()
 			local name = _G[r[1]] or r[1]
 			local school = r[2] -- Enum.Damageclass: Fire 2, Nature 3, Frost 4, Shadow 5, Arcane 6
 			local ok, _, _, effective, bonus = pcall(UnitResistance, "player", school)
+			if ok and (IsSecret(effective) or IsSecret(bonus)) then return true end
 			if ok and effective then
 				local tips = {}
 				if PaperDollFrame_SetResistanceTooltips then
@@ -344,7 +374,7 @@ local SCANS = {
 	currency = function() AM:ScanCurrency() end,
 	pvp = function() AM:ScanPvP() end,
 	statistics = function() AM:ScanStatistics() end,
-	stats = function() AM:ScanStats() end,
+	stats = function() return AM:ScanStats() end,
 	sets = function() AM:ScanEquipmentSets() end,
 }
 
@@ -361,7 +391,11 @@ local function Schedule(kind, delay)
 			Schedule(kind, 3)
 			return
 		end
-		SCANS[kind]()
+		if SCANS[kind]() then
+			-- Hidden by the game for now: try again later
+			Schedule(kind, 30)
+			return
+		end
 		if AM.CharacterWindowRefresh then AM:CharacterWindowRefresh() end
 	end)
 end
