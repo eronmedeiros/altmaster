@@ -204,7 +204,7 @@ Data is saved per character when you play it:
 
 ## Reporting bugs
 
-Open an issue at https://github.com/eronmedeiros/altmaster/issues with what you were doing, what happened and the error message, if there was one. The link is also in the About tab, ready to copy.
+Open an issue at https://github.com/eronmedeiros/altmaster/issues with what you were doing, what happened and the error message, if there was one. You can also add screenshots. The link is also in the About tab, ready to copy.
 
 ## Limitations
 

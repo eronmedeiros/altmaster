@@ -138,7 +138,7 @@ local function Create(page)
 	-- Bug reports
 	Header(sp, "Found a bug?")
 	sp:Add(AM.CreateParagraph("GameFontHighlight",
-		"Please report it on GitHub: say what you were doing, what happened and, if there was one, the error message. Click the link, press Ctrl+C to copy it and paste it in your browser:"),
+		"Please report it on GitHub: say what you were doing, what happened and, if there was one, the error message. You can also add screenshots. Click the link, press Ctrl+C to copy it and paste it in your browser:"),
 		{ gap = 8, fill = true })
 	sp:Add(CreateLinkBox(ISSUES_URL), { gap = 8, indent = 18, height = 20 })
 
