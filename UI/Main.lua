@@ -6,7 +6,7 @@ AM.panelOrder = {}
 AM.sidePages = {}
 
 -- Module (Options page) each tab belongs to
-local PANEL_MODULE = { characters = "general", professions = "professions", inventory = "inventory", guild = "guild", gold = "general" }
+local PANEL_MODULE = { characters = "general", professions = "professions", inventory = "inventory", guild = "guild", gold = "gold" }
 
 -- Registers a bottom tab. def = { key=, label=, create=function(panel), refresh=function(panel) }
 function AM:RegisterPanel(def)

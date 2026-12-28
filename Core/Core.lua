@@ -122,6 +122,7 @@ local DEFAULTS = {
 			professions = true,  -- profession levels, recipes, profession windows, recipe tooltips
 			inventory = true,    -- bags, bank, equipment, mail, auctions, item count tooltips
 			guild = true,        -- guild banks, guild bank counts in item tooltips
+			gold = true,         -- gold history (Gold tab)
 		},
 	},
 }
@@ -151,7 +152,9 @@ function AM:OnModuleChanged(key)
 	if on and self.playerGUID and self:GetChar() then
 		-- Record now what can be read without visiting anything
 		if key == "general" then
-			self:ScanBasics(); self:ScanXP(); self:ScanPosition(); self:ScanTalents(); self:SyncGold()
+			self:ScanBasics(); self:ScanXP(); self:ScanPosition(); self:ScanTalents()
+		elseif key == "gold" then
+			self:SyncGold()
 		elseif key == "professions" then
 			self:ScanProfessions(); self:ScanTaught()
 		elseif key == "inventory" then

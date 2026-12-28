@@ -2,8 +2,9 @@
 
 ## 1.2.0 - 2026-12-28
 
-- **Gold tab** (new): how much gold each character earned and spent per day, week or month, where it came from and went to (loot, quests, merchants, repairs, auction house, training, respecs, flights, mail, trades, guild bank), and a chart of the last periods. Gold moved between your own characters counts too, and has its own column; it can be left out in the options (**Count transfers in the Gold tab**). The history starts with this version.
+- **Gold tab** (new): how much gold each character earned and spent per day, week or month, where it came from and went to (loot, quests, merchants, repairs, auction house, training, respecs, flights, mail, trades, guild bank), and a chart of the last periods. Gold moved between your own characters counts too, and has its own column; it can be left out in the options (**Count transfers between your characters**). The history starts with this version.
 - **Gold tab**: the gold history of a character can be erased (right-click it, or select it and click **Reset history**).
+- **Gold module**: the Gold tab can be turned off in the options, like the other modules.
 - **About tab**: a link to report bugs on GitHub, ready to copy.
 
 ## 1.1.1 - 2026-12-27

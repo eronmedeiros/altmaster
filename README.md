@@ -91,7 +91,7 @@ ESC closes one window at a time: the profession window first, then the AltMaster
 - Columns: **Earned**, **Spent**, **Result** (earned minus spent), **Transfers** (gold moved between your characters) and **Balance** (gold at the end of the period).
 - Right side: the gold in and out by category with the total (the same as Earned and Spent), and a chart with the result of the last 14 periods (hover a bar for its numbers, click it to show that period). It shows every character together; click a character to see only that one; click it again, or anywhere on the tab outside the list's characters and the controls, to go back to all of them. The chart is hidden when the window is too short for it.
 - Categories: loot, quests, merchants, repairs, auction house, training, respecs, flights, mail (postage included), trades, guild bank and other. The game does not say why the gold changed: AltMaster goes by the window that is open and the letters taken or sent, so a few changes can land in the wrong category. The totals are always right.
-- **Between your characters** (mail between them, account bank) counts as spent by the character that sends the gold and earned by the one that gets it. Turn off **Count transfers in the Gold tab** in the options to leave it out of Earned, Spent and Result.
+- **Between your characters** (mail between them, account bank) counts as spent by the character that sends the gold and earned by the one that gets it. Turn off **Count transfers between your characters** in the options (Gold module) to leave it out of Earned, Spent and Result.
 - **Not tracked** (changed while AltMaster was not recording) is never part of the result.
 - **Reset history**: right-click a character, or select it and use the button. It asks first, and erases everything recorded for that character. Removing a character from AltMaster erases it too.
 
@@ -142,7 +142,6 @@ Options > AddOns > **AltMaster** (or `/am options`), or the **Settings** side ta
 | Shortcuts | Key to open AltMaster | none |
 | General module | **Enable General module** | on |
 | General module | Show experience, location, gold, mail, talents, Legacy points, respec cost, transmog, last login (Characters tab columns, one option each) | on |
-| General module | Count transfers in the Gold tab (gold moved between your characters is part of Earned, Spent and Result) | on |
 | Professions module | **Enable Professions module** | on |
 | Professions module | Show recipe status for alts (recipe tooltips) | on |
 | Professions module | Reagents from All Characters in the game's profession window | on |
@@ -156,6 +155,8 @@ Options > AddOns > **AltMaster** (or `/am options`), or the **Settings** side ta
 | Guild Bank module | **Enable Guild Bank module** | on |
 | Guild Bank module | Show guild bank counts (item tooltips) | on |
 | Guild Bank module | Item columns: most items per row in the Guild Bank tab (0–30) | No limit |
+| Gold module | **Enable Gold module** | on |
+| Gold module | Count transfers between your characters (part of Earned, Spent and Result) | on |
 
 The Window section also has **Open AltMaster** and **Reset window size and position** (every window back to 100% and its default place) buttons; the Shortcuts section has **Reset button position** and **Put AltMaster on an action bar**.
 
@@ -164,10 +165,11 @@ Each module can be turned off. A module that is off records nothing, its tabs an
 
 | Module | What it covers |
 |---|---|
-| General | Characters tab: XP and rested XP, gold, location, talents and Legacy, transmog; the Gold tab; the characters' faces on the world map; the stats, reputation, skills, PvP, currency and statistics of the Character Info window |
+| General | Characters tab: XP and rested XP, gold, location, talents and Legacy, transmog; the characters' faces on the world map; the stats, reputation, skills, PvP, currency and statistics of the Character Info window |
 | Professions | Professions tab: profession levels, recipes, AltMaster's profession window, recipe tooltips, Reagents from All Characters |
 | Inventory | Inventory tab: bags, bank, equipment and equipment sets, mail, auctions, the Character Info window, item count tooltips |
 | Guild Bank | Guild Bank tab: guild banks, guild bank counts in item tooltips |
+| Gold | Gold tab: gold earned and spent by each character |
 
 Name, class, race, level and guild are always recorded: every module uses them to list the characters. Reagents from All Characters needs both the Professions and the Inventory modules. If every module is off, the AltMaster window opens on its Settings tab.
 

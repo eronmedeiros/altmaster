@@ -6,10 +6,9 @@ local ISSUES_URL = "https://github.com/eronmedeiros/altmaster/issues/new"
 
 -- What each module does (shown with its on/off state)
 local MODULES = {
-	{ key = "general", title = "General", tab = "Characters and Gold tabs", lines = {
+	{ key = "general", title = "General", tab = "Characters tab", lines = {
 		"Level, XP bar and rested XP, with the time until each character is fully rested.",
 		"Gold, location, last login, mail waiting, talents and Legacy, and transmog.",
-		"Gold earned and spent by each character per day, week or month, and where it came from.",
 		"Talents and Legacy windows for any character, rebuilt from the saved data.",
 		"The other characters' faces on the world map, where each one was last seen.",
 	} },
@@ -27,6 +26,10 @@ local MODULES = {
 	{ key = "guild", title = "Guild Bank", tab = "Guild Bank tab", lines = {
 		"Guild banks, tab by tab, as last seen by any character of the guild.",
 		"Item tooltips: how many of the item each guild bank holds.",
+	} },
+	{ key = "gold", title = "Gold", tab = "Gold tab", lines = {
+		"Gold earned and spent by each character per day, week or month, with a chart.",
+		"Where the gold came from and went to: loot, quests, merchants, repairs, auctions, flights...",
 	} },
 }
 

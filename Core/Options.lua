@@ -119,15 +119,11 @@ AM.OPTION_SECTIONS = {
 
 	{ title = "General module", items = {
 		{ kind = "checkbox", tbl = Modules, key = "general", module = "general", default = true, label = "Enable General module",
-			tooltip = "Characters tab: XP and rested XP, gold, location, talents, Legacy and transmog. Gold tab: gold earned and spent. Plus the characters' faces on the world map." .. OFF_NOTE,
+			tooltip = "Characters tab: XP and rested XP, gold, location, talents, Legacy and transmog, plus the characters' faces on the world map." .. OFF_NOTE,
 			onChange = ModuleChanged("general") },
 		ColumnOption("experience", "Show experience", "the Experience, Rested and Full in columns (XP bar, rested XP and the time until fully rested)"),
 		ColumnOption("location", "Show location", "the Location column"),
 		ColumnOption("gold", "Show gold", "the Gold column"),
-		{ kind = "checkbox", tbl = Settings_, key = "goldTransfers", default = true, dependsOn = "general",
-			label = "Count transfers in the Gold tab",
-			tooltip = "Gold moved between your characters counts as spent by the one that sends it and as earned by the one that gets it. Turned off, it is only shown apart (Transfers column) and is not part of Earned, Spent and Result.",
-			onChange = function() AM:RefreshUI("gold") end },
 		ColumnOption("mail", "Show mail", "the Mail column (letters waiting and when the first one expires)"),
 		ColumnOption("talents", "Show talents", "the Talents column (points per talent tree)"),
 		ColumnOption("legacy", "Show Legacy points", "the Legacy column (Legacy points per tree, and points waiting to be spent)"),
@@ -196,6 +192,16 @@ AM.OPTION_SECTIONS = {
 			end,
 			tooltip = "Most items shown per row in the Guild Bank tab. A wider window shows more items per row, up to this number; a narrower one shows fewer. No limit: as many as fit.",
 			onChange = function() AM:RefreshUI("guild") end },
+	} },
+	{ title = "Gold module", items = {
+		{ kind = "checkbox", tbl = Modules, key = "gold", module = "gold", default = true, label = "Enable Gold module",
+			tooltip = "Gold tab: gold earned and spent by each character per day, week or month, and where it came from." .. OFF_NOTE
+				.. " Gold that changes in the meantime shows as \"Not tracked\" when the module is turned on again.",
+			onChange = ModuleChanged("gold") },
+		{ kind = "checkbox", tbl = Settings_, key = "goldTransfers", default = true, dependsOn = "gold",
+			label = "Count transfers between your characters",
+			tooltip = "Gold moved between your characters counts as spent by the one that sends it and as earned by the one that gets it. Turned off, it is only shown apart (Transfers column) and is not part of Earned, Spent and Result.",
+			onChange = function() AM:RefreshUI("gold") end },
 	} },
 }
 

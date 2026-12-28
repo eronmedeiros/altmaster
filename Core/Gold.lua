@@ -2,7 +2,7 @@
 -- happened, split by where the gold came from or went to:
 --   c.gold = { last = money at the last change recorded,
 --              days = { ["2026-12-28"] = { inc = { [category] = copper }, out = { ... }, bal = money at the end } } }
--- Weeks and months are sums of days. Part of the General module.
+-- Weeks and months are sums of days. This is the Gold module.
 -- The game does not say why the money changed: the category comes from the window that is open
 -- (merchant, auction house, mailbox...) and from the letters taken and sent.
 local _, AM = ...
@@ -85,7 +85,7 @@ end
 local ready = false -- false until the money is reliable after login, and while logging out
 
 local function Recording()
-	return ready and AM.playerGUID and AM:GetChar() and AM:ModuleEnabled("general")
+	return ready and AM.playerGUID and AM:GetChar() and AM:ModuleEnabled("gold")
 end
 
 -- Difference since the last recorded money; nil when this is the first time
@@ -340,7 +340,7 @@ end
 
 -- Money at the end of a period; nil when nothing was recorded up to then
 function AM.GoldBalance(c, period)
-	if period.last >= AM.GoldDayKey(time()) then return c.money end
+	if period.last >= AM.GoldDayKey(time()) then return c.gold and c.gold.last or c.money end
 	local best
 	for key in pairs(c.gold and c.gold.days or {}) do
 		if key <= period.last and (not best or key > best) then best = key end
