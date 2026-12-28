@@ -115,8 +115,8 @@ local DEFAULTS = {
 		reagentsIncludeMail = true,  -- count mail in that list
 		mapShowPins = true,          -- world map: faces shown (left-click on the map button)
 		mapHidden = {},              -- world map: [guid] = true for characters whose icon is hidden (Integrations/WorldMap.lua)
-		-- Modules the player can turn off (Options page). A module that is off records nothing
-		-- and its tabs and tooltip lines are hidden; data recorded before is kept.
+		-- Modules the player can turn off (Options page). A module that is off only hides its tabs,
+		-- tooltip lines and windows' information; its data is still recorded.
 		modules = {
 			general = true,      -- XP, rested XP, gold, location, talents, Legacy, transmog, world map
 			professions = true,  -- profession levels, recipes, profession windows, recipe tooltips
@@ -141,30 +141,21 @@ end
 ---------------------------------------------------------------------------
 -- Modules
 ---------------------------------------------------------------------------
+-- A module that is off only hides its information: everything is recorded all the time, so
+-- nothing is missing when the module is turned on again. Ask this before showing, never
+-- before recording.
 function AM:ModuleEnabled(key)
 	local modules = AltMasterDB and AltMasterDB.settings and AltMasterDB.settings.modules
 	return not modules or modules[key] ~= false
 end
 
 -- Called by the Options page after a module is turned on or off
-function AM:OnModuleChanged(key)
-	local on = self:ModuleEnabled(key)
-	if on and self.playerGUID and self:GetChar() then
-		-- Record now what can be read without visiting anything
-		if key == "general" then
-			self:ScanBasics(); self:ScanXP(); self:ScanPosition(); self:ScanTalents()
-		elseif key == "gold" then
-			self:SyncGold()
-		elseif key == "professions" then
-			self:ScanProfessions(); self:ScanTaught()
-		elseif key == "inventory" then
-			self:ScanBags(); self:ScanEquipment()
-		end
-	end
+function AM:OnModuleChanged()
 	if self.InvalidateItemIndex then self:InvalidateItemIndex() end
 	if self.UpdateTabs then self:UpdateTabs() end
 	if self.RefreshReagentSections then self:RefreshReagentSections() end
 	if self.UpdateWorldMap then self:UpdateWorldMap() end
+	if self.CharacterWindowRefresh then self:CharacterWindowRefresh() end
 	self:RefreshUI()
 end
 

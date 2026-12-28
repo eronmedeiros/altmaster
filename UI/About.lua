@@ -108,7 +108,7 @@ local function Create(page)
 	-- Modules
 	Header(sp, "Modules")
 	sp:Add(AM.CreateParagraph("GameFontHighlightSmall",
-		"Each module can be turned on or off in the Settings tab (the gear on the right). A module that is off records nothing and its tabs are hidden.",
+		"Each module can be turned on or off in the Settings tab (the gear on the right). Turning a module off only hides its information: AltMaster keeps recording it, so nothing is missing when you turn it on again.",
 		unpack(GREY)), { gap = 8, fill = true })
 
 	page.moduleStates = {}

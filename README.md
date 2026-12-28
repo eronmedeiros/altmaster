@@ -92,7 +92,7 @@ ESC closes one window at a time: the profession window first, then the AltMaster
 - Right side: the gold in and out by category with the total (the same as Earned and Spent), and a chart with the result of the last 14 periods (hover a bar for its numbers, click it to show that period). It shows every character together; click a character to see only that one; click it again, or anywhere on the tab outside the list's characters and the controls, to go back to all of them. The chart is hidden when the window is too short for it.
 - Categories: loot, quests, merchants, repairs, auction house, training, respecs, flights, mail (postage included), trades, guild bank and other. The game does not say why the gold changed: AltMaster goes by the window that is open and the letters taken or sent, so a few changes can land in the wrong category. The totals are always right.
 - **Between your characters** (mail between them, account bank) counts as spent by the character that sends the gold and earned by the one that gets it. Turn off **Count transfers between your characters** in the options (Gold module) to leave it out of Earned, Spent and Result.
-- **Not tracked** (changed while AltMaster was not recording) is never part of the result.
+- **Not tracked** (changed while AltMaster was not running, e.g. the addon was disabled) is never part of the result.
 - **Reset history**: right-click a character, or select it and use the button. It asks first, and erases everything recorded for that character. Removing a character from AltMaster erases it too.
 
 ### Talents window
@@ -161,7 +161,7 @@ Options > AddOns > **AltMaster** (or `/am options`), or the **Settings** side ta
 The Window section also has **Open AltMaster** and **Reset window size and position** (every window back to 100% and its default place) buttons; the Shortcuts section has **Reset button position** and **Put AltMaster on an action bar**.
 
 #### Modules
-Each module can be turned off. A module that is off records nothing, its tabs and tooltip lines are hidden, and its other options are greyed out. What it recorded before is kept and comes back when it is turned on again.
+Each module can be turned off. A module that is off only hides its information (tabs, tooltip lines, its part of the Character Info window), and its other options are greyed out. AltMaster keeps recording everything, so nothing is missing when the module is turned on again.
 
 | Module | What it covers |
 |---|---|
@@ -171,7 +171,7 @@ Each module can be turned off. A module that is off records nothing, its tabs an
 | Guild Bank | Guild Bank tab: guild banks, guild bank counts in item tooltips |
 | Gold | Gold tab: gold earned and spent by each character |
 
-Name, class, race, level and guild are always recorded: every module uses them to list the characters. Reagents from All Characters needs both the Professions and the Inventory modules. If every module is off, the AltMaster window opens on its Settings tab.
+Reagents from All Characters needs both the Professions and the Inventory modules. If every module is off, the AltMaster window opens on its Settings tab.
 
 ### Item tooltips
 - Every item lists each alt that owns it, with the count in **bags + bank** (plus **mail** when some are waiting in the mailbox). Alts that do not own the item are not listed.

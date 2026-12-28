@@ -85,7 +85,7 @@ end
 local ready = false -- false until the money is reliable after login, and while logging out
 
 local function Recording()
-	return ready and AM.playerGUID and AM:GetChar() and AM:ModuleEnabled("gold")
+	return ready and AM.playerGUID and AM:GetChar()
 end
 
 -- Difference since the last recorded money; nil when this is the first time
@@ -98,7 +98,7 @@ local function Difference(c)
 	return last and money - last or nil
 end
 
--- What changed while AltMaster was not recording (addon or module off)
+-- What changed while AltMaster was not recording (addon disabled)
 function AM:SyncGold()
 	if not Recording() then return end
 	local c = self:GetChar()

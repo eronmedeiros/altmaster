@@ -62,11 +62,9 @@ local function ScaleOption(key, label, what)
 		onChange = function() AM:ApplyScale() end }
 end
 
-local OFF_NOTE = "\n\nWhen it is off, nothing is recorded and its tabs are hidden. What was recorded before is kept."
+local OFF_NOTE = "\n\nTurning it off only hides this information. AltMaster keeps recording it, so nothing is missing when you turn it on again."
 
-local function ModuleChanged(key)
-	return function() AM:OnModuleChanged(key) end
-end
+local function ModuleChanged() AM:OnModuleChanged() end
 
 AM.OPTION_SECTIONS = {
 	{ title = "Window", items = {
@@ -120,7 +118,7 @@ AM.OPTION_SECTIONS = {
 	{ title = "General module", items = {
 		{ kind = "checkbox", tbl = Modules, key = "general", module = "general", default = true, label = "Enable General module",
 			tooltip = "Characters tab: XP and rested XP, gold, location, talents, Legacy and transmog, plus the characters' faces on the world map." .. OFF_NOTE,
-			onChange = ModuleChanged("general") },
+			onChange = ModuleChanged },
 		ColumnOption("experience", "Show experience", "the Experience, Rested and Full in columns (XP bar, rested XP and the time until fully rested)"),
 		ColumnOption("location", "Show location", "the Location column"),
 		ColumnOption("gold", "Show gold", "the Gold column"),
@@ -135,7 +133,7 @@ AM.OPTION_SECTIONS = {
 	{ title = "Professions module", items = {
 		{ kind = "checkbox", tbl = Modules, key = "professions", module = "professions", default = true, label = "Enable Professions module",
 			tooltip = "Professions tab: profession levels and recipes, AltMaster's profession window for offline characters and recipe tooltips." .. OFF_NOTE,
-			onChange = ModuleChanged("professions") },
+			onChange = ModuleChanged },
 		{ kind = "checkbox", tbl = Settings_, key = "tooltipRecipes", default = true, dependsOn = "professions",
 			label = "Show recipe status for alts",
 			tooltip = "Recipe tooltips list each character with the matching profession and whether it knows the recipe or can learn it. Class books and the Mages' untranslated scrolls list the characters of that class." },
@@ -156,7 +154,7 @@ AM.OPTION_SECTIONS = {
 	{ title = "Inventory module", items = {
 		{ kind = "checkbox", tbl = Modules, key = "inventory", module = "inventory", default = true, label = "Enable Inventory module",
 			tooltip = "Inventory tab: bags, bank, equipment, mail and auctions of every character, the Character Info window and item counts in tooltips." .. OFF_NOTE,
-			onChange = ModuleChanged("inventory") },
+			onChange = ModuleChanged },
 		{ kind = "checkbox", tbl = Settings_, key = "tooltipOwners", default = true, dependsOn = "inventory",
 			label = "Show item counts on alts",
 			tooltip = "Item tooltips list each character that owns the item, with the count in bags, bank and mail." },
@@ -180,7 +178,7 @@ AM.OPTION_SECTIONS = {
 	{ title = "Guild Bank module", items = {
 		{ kind = "checkbox", tbl = Modules, key = "guild", module = "guild", default = true, label = "Enable Guild Bank module",
 			tooltip = "Guild Bank tab: every tab of your guild banks, as last seen by any of your characters, and guild bank counts in item tooltips." .. OFF_NOTE,
-			onChange = ModuleChanged("guild") },
+			onChange = ModuleChanged },
 		{ kind = "checkbox", tbl = Settings_, key = "tooltipGuild", default = true, dependsOn = "guild",
 			label = "Show guild bank counts",
 			tooltip = "Item tooltips show how many of the item each of your guild banks holds." },
@@ -195,9 +193,8 @@ AM.OPTION_SECTIONS = {
 	} },
 	{ title = "Gold module", items = {
 		{ kind = "checkbox", tbl = Modules, key = "gold", module = "gold", default = true, label = "Enable Gold module",
-			tooltip = "Gold tab: gold earned and spent by each character per day, week or month, and where it came from." .. OFF_NOTE
-				.. " Gold that changes in the meantime shows as \"Not tracked\" when the module is turned on again.",
-			onChange = ModuleChanged("gold") },
+			tooltip = "Gold tab: gold earned and spent by each character per day, week or month, and where it came from." .. OFF_NOTE,
+			onChange = ModuleChanged },
 		{ kind = "checkbox", tbl = Settings_, key = "goldTransfers", default = true, dependsOn = "gold",
 			label = "Count transfers between your characters",
 			tooltip = "Gold moved between your characters counts as spent by the one that sends it and as earned by the one that gets it. Turned off, it is only shown apart (Transfers column) and is not part of Earned, Spent and Result.",

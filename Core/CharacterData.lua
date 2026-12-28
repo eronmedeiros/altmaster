@@ -12,7 +12,7 @@
 local _, AM = ...
 
 local function Ready()
-	return AM.playerGUID and AM:GetChar() and AM:ModuleEnabled("general")
+	return AM.playerGUID and AM:GetChar()
 end
 
 -- The game's Character window shows these lists too: while it is open, wait
@@ -345,7 +345,7 @@ end
 -- Equipment Manager sets (Inventory module, with the equipment)
 ---------------------------------------------------------------------------
 function AM:ScanEquipmentSets()
-	if not (AM.playerGUID and AM:GetChar() and AM:ModuleEnabled("inventory")) then return end
+	if not Ready() then return end
 	if not (C_EquipmentSet and C_EquipmentSet.GetEquipmentSetIDs) then return end
 	local sets = {}
 	for _, id in ipairs(C_EquipmentSet.GetEquipmentSetIDs() or {}) do

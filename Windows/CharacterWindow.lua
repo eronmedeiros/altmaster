@@ -203,6 +203,11 @@ end
 ---------------------------------------------------------------------------
 -- Model
 ---------------------------------------------------------------------------
+-- Gear shown in the window: none while the Inventory module is off
+local function ShownGear(c)
+	return AM:ModuleEnabled("inventory") and c.equip or {}
+end
+
 -- The logged-in character is shown as it is. Other characters: their race and sex,
 -- dressed in their saved gear (the game keeps no record of their face, hair or skin).
 local function UpdateModel(frame, c)
@@ -214,7 +219,7 @@ local function UpdateModel(frame, c)
 		ok = c.raceID ~= nil and pcall(model.SetCustomRace, model, c.raceID, gender)
 		if ok then
 			pcall(model.Undress, model)
-			for _, item in ipairs(c.equip or {}) do
+			for _, item in ipairs(ShownGear(c)) do
 				if item.link then pcall(model.TryOn, model, item.link) end
 			end
 		end
@@ -505,7 +510,7 @@ function AM:CharacterWindowRefresh(frame)
 
 	-- Gear
 	local bySlot = {}
-	for _, item in ipairs(c.equip or {}) do
+	for _, item in ipairs(ShownGear(c)) do
 		if item.slot then bySlot[item.slot] = item end
 	end
 	local key = {}

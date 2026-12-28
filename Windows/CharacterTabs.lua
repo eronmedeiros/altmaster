@@ -449,7 +449,8 @@ local SIDEBAR_TEXTURE = "Interface\\PaperDollInfoFrame\\PaperDollSidebarTabs"
 
 local function StatSections(c)
 	local sections = {}
-	local data = c.stats
+	local enabled = AM:ModuleEnabled("general")
+	local data = enabled and c.stats or nil
 	for _, cat in ipairs(data and data.cats or {}) do
 		local lines = {}
 		for _, line in ipairs(cat.lines) do
@@ -458,8 +459,8 @@ local function StatSections(c)
 		table.insert(sections, { title = cat.name or "?", lines = lines })
 	end
 	if not data then
-		local text = AM:IsCurrent(c) and "Being recorded..."
-			or (AM:ModuleEnabled("general") and "Log in once to record" or "General module off")
+		local text = not enabled and "General module off"
+			or (AM:IsCurrent(c) and "Being recorded..." or "Log in once to record")
 		table.insert(sections, { title = STATS_LABEL and STATS_LABEL:gsub(":%s*$", "") or "Stats", lines = { { "Stats", text } } })
 	end
 	return sections
@@ -473,10 +474,11 @@ local function ItemText(itemID)
 end
 
 local function SetSections(c)
-	local data = c.equipSets
+	local enabled = AM:ModuleEnabled("inventory")
+	local data = enabled and c.equipSets or nil
 	local title = EQUIPMENT_MANAGER or "Equipment Manager"
 	if not data then
-		local text = not AM:ModuleEnabled("inventory") and "Inventory module off"
+		local text = not enabled and "Inventory module off"
 			or (AM:IsCurrent(c) and "Being recorded..." or "Log in once to record")
 		return { { title = title, lines = { { "Sets", text } } } }
 	end
@@ -668,7 +670,10 @@ function AM.RefreshCharacterTab(f, c, FillStats)
 	else
 		data = c.stats or (c.equipScanned and { scanned = c.equipScanned })
 	end
-	if AM:IsCurrent(c) then
+	local module = not listMode and f.sidebar == "sets" and "inventory" or "general"
+	if not AM:ModuleEnabled(module) then
+		f.Recorded:SetText("")
+	elseif AM:IsCurrent(c) then
 		f.Recorded:SetText("|cff20ff20Live|r")
 	elseif data and data.scanned then
 		f.Recorded:SetText("Recorded " .. AM.FormatAgo(data.scanned))
@@ -691,7 +696,8 @@ function AM.RefreshCharacterTab(f, c, FillStats)
 		return
 	end
 
-	local rows, summary = BUILD[f.mode](c)
+	local rows, summary
+	if AM:ModuleEnabled("general") then rows, summary = BUILD[f.mode](c) end
 	if rows then
 		for _, d in ipairs(rows) do d.owner = f end
 	end
@@ -699,7 +705,7 @@ function AM.RefreshCharacterTab(f, c, FillStats)
 	f.Page.empty:SetShown(rows == nil or #rows == 0)
 	if not rows then
 		if not AM:ModuleEnabled("general") then
-			f.Page.empty:SetText("Not recorded: the General module is turned off.\nTurn it on in AltMaster's Settings.")
+			f.Page.empty:SetText("The General module is turned off.\nTurn it on in AltMaster's Settings to see this.")
 		elseif AM:IsCurrent(c) then
 			f.Page.empty:SetText("Being recorded... it appears in a few seconds.")
 		else

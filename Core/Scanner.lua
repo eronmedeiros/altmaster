@@ -34,17 +34,13 @@ function AM:ScanBasics()
 	c.level = UnitLevel("player")
 	c.guild, c.guildRank = GetGuildInfo("player")
 	c.lastSeen = time()
-	-- Name, class, level and guild identify the character in every module; the rest is "General"
-	if self:ModuleEnabled("general") then
-		c.money = GetMoney()
-		c.zone = GetRealZoneText()
-		c.subZone = GetSubZoneText()
-	end
+	c.money = GetMoney()
+	c.zone = GetRealZoneText()
+	c.subZone = GetSubZoneText()
 	AltMasterDB.maxLevel = (GetMaxPlayerLevel and GetMaxPlayerLevel()) or AltMasterDB.maxLevel or 60
 end
 
 function AM:ScanXP()
-	if not self:ModuleEnabled("general") then return end
 	local c = self:GetChar()
 	if not c then return end
 	-- While logging out (or loading) the client reports 0 for XP: never store that
@@ -67,7 +63,6 @@ end
 -- can also be placed on the continent map. Inside instances, or while loading, the
 -- client gives no position: the last known one is kept.
 function AM:ScanPosition()
-	if not self:ModuleEnabled("general") then return end
 	local c = self:GetChar()
 	if not c or not (C_Map and C_Map.GetBestMapForUnit and C_Map.GetPlayerMapPosition) then return end
 	local mapID = C_Map.GetBestMapForUnit("player")
@@ -98,7 +93,6 @@ local function NormalizeSkillLine(skillLine, name)
 end
 
 function AM:ScanProfessions()
-	if not self:ModuleEnabled("professions") then return end
 	local c = self:GetChar()
 	if not c then return end
 	local old = c.profs or {}
@@ -178,7 +172,6 @@ local function FindProfession(c, professionID, professionName)
 end
 
 function AM:ScanRecipes()
-	if not self:ModuleEnabled("professions") then return end
 	local c = self:GetChar()
 	if not c or not C_TradeSkillUI then return end
 	if C_TradeSkillUI.IsTradeSkillLinked and C_TradeSkillUI.IsTradeSkillLinked() then return end
@@ -380,7 +373,6 @@ local function BankIDs()
 end
 
 function AM:ScanBags()
-	if not self:ModuleEnabled("inventory") then return end
 	local c = self:GetChar()
 	if not c or not C_Container then return end
 	local list, total, free, byBag = ScanContainers(BagIDs())
@@ -393,7 +385,6 @@ function AM:ScanBags()
 end
 
 function AM:ScanBank()
-	if not self:ModuleEnabled("inventory") then return end
 	local c = self:GetChar()
 	if not c or not C_Container or not self.bankOpen then return end
 	local list, total, free, byBag = ScanContainers(BankIDs())
@@ -406,7 +397,6 @@ function AM:ScanBank()
 end
 
 function AM:ScanEquipment()
-	if not self:ModuleEnabled("inventory") then return end
 	local c = self:GetChar()
 	if not c then return end
 	local list = {}
@@ -434,7 +424,6 @@ end
 ---------------------------------------------------------------------------
 -- Note: GetInboxText() is never called, so scanning does not mark mail as read.
 function AM:ScanMail()
-	if not self:ModuleEnabled("inventory") then return end
 	local c = self:GetChar()
 	if not c or not self.mailOpen or not GetInboxNumItems then return end
 
@@ -543,7 +532,7 @@ for _, ev in ipairs({ "PLAYER_XP_UPDATE", "UPDATE_EXHAUSTION", "PLAYER_UPDATE_RE
 end
 
 AM:On("PLAYER_MONEY", function()
-	if not Ready() or not AM:ModuleEnabled("general") then return end
+	if not Ready() then return end
 	AM:GetChar().money = GetMoney()
 	AM:RefreshUI("characters")
 end)
@@ -648,13 +637,11 @@ end
 
 -- Asks the server for the character's auctions; OWNED_AUCTIONS_UPDATED brings the answer
 function AM:QueryOwnedAuctions()
-	if not self:ModuleEnabled("inventory") then return end
 	if not (C_AuctionHouse and C_AuctionHouse.QueryOwnedAuctions) then return end
 	pcall(C_AuctionHouse.QueryOwnedAuctions, OwnedAuctionSorts())
 end
 
 function AM:ScanAuctions()
-	if not self:ModuleEnabled("inventory") then return end
 	local c = self:GetChar()
 	if not c or not self.auctionOpen then return end
 	if not (C_AuctionHouse and C_AuctionHouse.GetNumOwnedAuctions and C_AuctionHouse.GetOwnedAuctionInfo) then return end
@@ -821,7 +808,6 @@ end
 
 -- Tab names, icons and which ones this character can view
 function AM:ScanGuildBankInfo()
-	if not self:ModuleEnabled("guild") then return end
 	local g, c = CurrentGuild()
 	if not g or not self.guildBankOpen or not GetNumGuildBankTabs then return end
 	g.numTabs = GetNumGuildBankTabs() or 0
@@ -842,7 +828,6 @@ end
 
 -- Items of one tab (its data must already be loaded: see the query queue below)
 function AM:ScanGuildBankTab(tab)
-	if not self:ModuleEnabled("guild") then return end
 	local g, c = CurrentGuild()
 	if not g or not self.guildBankOpen then return end
 	local name, icon, viewable = GetGuildBankTabInfo(tab)
@@ -894,7 +879,6 @@ local function NextGuildBankTab()
 end
 
 function AM:QueryGuildBank()
-	if not self:ModuleEnabled("guild") then return end
 	if not GetNumGuildBankTabs or not QueryGuildBankTab then return end
 	self:ScanGuildBankInfo()
 	wipe(gbQueue); wipe(gbDone)
@@ -1078,7 +1062,6 @@ end
 -- Records what it can: the Legacy level and the points even when a tree cannot be read,
 -- and every tree on its own (one failing tree no longer loses the others)
 function AM:ScanLegacy()
-	if not self:ModuleEnabled("general") then return end
 	local c = self:GetChar()
 	if not c then return end
 	local legacy = { scanned = time(), trees = {}, spent = 0 }
@@ -1162,7 +1145,6 @@ for _, ev in ipairs({ "TRAIT_CONFIG_UPDATED", "TRAIT_TREE_CURRENCY_INFO_UPDATED"
 end
 
 function AM:ScanTalents()
-	if not self:ModuleEnabled("general") then return end
 	local c = self:GetChar()
 	if not c or not (C_Traits and C_Traits.GetConfigInfo and C_Traits.GetTreeNodes) then return end
 
@@ -1246,7 +1228,7 @@ local transmogOptions = {} -- gossipOptionID -> state after picking it
 
 local function SetTransmog(enabled)
 	local c = AM:GetChar()
-	if not c or not AM:ModuleEnabled("general") then return end
+	if not c then return end
 	c.transmogEnabled = enabled
 	c.transmogScanned = time()
 	AM:RefreshUI("characters")

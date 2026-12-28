@@ -101,7 +101,7 @@ AM:On("CONFIRM_TALENT_WIPE", function(_, cost, respecType)
 	local kind = KINDS[respecType]
 	quote = kind and type(cost) == "number" and { kind = kind, price = cost } or nil
 	local c = AM:GetChar()
-	if not quote or not c or not AM:ModuleEnabled("general") then return end
+	if not quote or not c then return end
 	local now = time()
 	local entry = c.respec and c.respec[kind]
 	if entry and AM.RespecCost(c, kind) == cost then
@@ -131,7 +131,7 @@ AM:On("PLAYER_MONEY", function()
 	if paid.money - GetMoney() ~= paid.price then return end
 	paying = nil
 	local c = AM:GetChar()
-	if not c or not AM:ModuleEnabled("general") then return end
+	if not c then return end
 	local rule, nextPrice = RULES[paid.kind], nil
 	for _, step in ipairs(rule.steps) do
 		if step * GOLD > paid.price then nextPrice = step * GOLD; break end

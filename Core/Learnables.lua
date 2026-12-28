@@ -110,7 +110,7 @@ local function KnowsRecipe(spellID)
 end
 
 function AM:ScanTaught()
-	if not self.playerGUID or not self:ModuleEnabled("professions") then return end
+	if not self.playerGUID then return end
 	local c = self:GetChar()
 	if not c then return end
 	local spells = {}
