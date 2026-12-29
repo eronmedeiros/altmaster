@@ -1,34 +1,27 @@
 -- AltMaster: "Inventory" tab (bags, bank, mail, auctions and equipment)
--- Items are shown in one grid, or in one section per location (Bags, Bank, Mail, Auctions, Equipped).
+-- Items are shown as icons or as a list; in one section per location (Bags, Bank...), per type, or together.
 local _, AM = ...
 
-local LEFT_W = 190
+local LEFT_W = 240
 local ITEM_SIZE = 36
 local ITEM_GAP = 7 -- room for the slot frame around each item
 local GRID_ROW_H = ITEM_SIZE + ITEM_GAP
-local HEADER_H = 26
+local HEADER_H = AM.SECTION_HEADER_H
 local SUBHEADER_H = 22
 local FOOTER_H = 26
+local NOTE_H = 20
 
 -- Sections that can be shown all together or per bag / per letter
 local SPLIT = {
-	bags = { field = "bagsByBag", label = "By bag", what = "bag" },
-	bank = { field = "bankByBag", label = "By bag", what = "bag" },
-	mail = { field = "mailByLetter", label = "By letter", what = "letter" },
+	bags = { field = "bagsByBag", label = "Separate bags", what = "bag" },
+	bank = { field = "bankByBag", label = "Separate bags", what = "bag" },
+	mail = { field = "mailByLetter", label = "Separate letters", what = "letter" },
 }
 local LETTER_ICON = "Interface\\Icons\\INV_Letter_15"
 
 -- Section order when items are shown by location
 local SECTION_ORDER = { "bags", "bank", "mail", "auctions", "equip" }
 
-local SOURCES = {
-	{ key = "all", label = "All" },
-	{ key = "bags", label = "Bags" },
-	{ key = "bank", label = "Bank" },
-	{ key = "mail", label = "Mail" },
-	{ key = "auctions", label = "Auctions" },
-	{ key = "equip", label = "Equipped" },
-}
 local SOURCE_LABEL = { bags = "Bags", bank = "Bank", equip = "Equipped", mail = "Mail", auctions = "Auctions" }
 
 -- Auctions summary: "3 auctions · 1 sold · 1 ended · seen 2h ago"
@@ -55,7 +48,8 @@ local function MailBadge(c)
 	return string.format("  %s%s%d|r", MAIL_ICON, color, c.mailLetters)
 end
 
-local state = { source = "all", search = "", allChars = false }
+-- hidden: the locations turned off in the Filter menu
+local state = { hidden = {}, search = "", allChars = false }
 local panelRef
 
 ---------------------------------------------------------------------------
@@ -63,11 +57,11 @@ local panelRef
 ---------------------------------------------------------------------------
 local function CharInitRow(row)
 	row.classIcon = row:CreateTexture(nil, "ARTWORK")
-	row.classIcon:SetSize(16, 16)
+	row.classIcon:SetSize(AM.CHAR_ICON_SIZE, AM.CHAR_ICON_SIZE)
 	row.classIcon:SetPoint("LEFT", 3, 0)
-	row.name = AM.CreateText(row, "GameFontHighlightSmall", "LEFT", LEFT_W - 30)
+	row.name = AM.CreateText(row, "GameFontHighlight", "LEFT", LEFT_W - 46)
 	row.name:SetPoint("TOPLEFT", row.classIcon, "TOPRIGHT", 5, 2)
-	row.sub = AM.CreateText(row, "GameFontDisableSmall", "LEFT", LEFT_W - 30)
+	row.sub = AM.CreateText(row, "GameFontDisable", "LEFT", LEFT_W - 46)
 	row.sub:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -1)
 	row:SetScript("OnClick", function(self, button)
 		if button == "RightButton" then
@@ -89,7 +83,7 @@ end
 
 local function CharFillRow(row, c)
 	row.char = c
-	AM.SetClassIcon(row.classIcon, c.class)
+	AM.SetCharIcon(row.classIcon, c)
 	row.name:SetText(AM.ColoredName(c) .. " |cff808080" .. (c.level or "") .. "|r")
 	local bags = c.bagSlots and string.format("Bags %d/%d", (c.bagSlots - (c.bagFree or 0)), c.bagSlots) or "Bags ?"
 	local bank = c.bankSlots and string.format("Bank %d/%d", (c.bankSlots - (c.bankFree or 0)), c.bankSlots) or "|cffff8040Bank ?|r"
@@ -100,16 +94,18 @@ end
 ---------------------------------------------------------------------------
 -- Item grid (each list row holds N item buttons)
 ---------------------------------------------------------------------------
--- Section header (title, details, line underneath) and total footer (line above, text)
+-- Section header (title, details) and total footer (line above, text)
 local function InitHeader(row)
+	AM.CreateSectionHeader(row, function() AM:RefreshUI("inventory") end)
+	row.note = AM.CreateText(row, "GameFontDisable", "LEFT")
+	row.note:SetPoint("BOTTOMLEFT", 2, 4)
+	row.note:SetPoint("RIGHT", row, "RIGHT", -10, 0)
 	row.title = AM.CreateText(row, "GameFontNormal", "LEFT")
-	row.title:SetPoint("BOTTOMLEFT", 2, 6)
-	-- "By bag" / "By letter" switch on the right of a section header
-	row.toggle = CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate")
-	row.toggle:SetSize(20, 20)
-	row.toggle.label = AM.CreateText(row.toggle, "GameFontNormalSmall", "LEFT")
-	row.toggle.label:SetPoint("LEFT", row.toggle, "RIGHT", 0, 1)
-	row.toggle:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -60, 3)
+	-- "Separate bags" / "Separate letters" switch on the right of a section header
+	row.toggle = AM.CreateCheckBox(row, 16)
+	row.toggle:SetFrameLevel(row.fold:GetFrameLevel() + 2) -- clicks on it do not close the section
+	row.toggle.label = AM.CreateText(row.toggle, "GameFontNormal", "LEFT")
+	row.toggle.label:SetPoint("LEFT", row.toggle, "RIGHT", 4, 0)
 	row.toggle:SetScript("OnClick", function(self)
 		AltMasterDB.settings.inventorySplit[self.key] = self:GetChecked() and true or false
 		AM:RefreshUI("inventory")
@@ -125,24 +121,19 @@ local function InitHeader(row)
 	row.toggle:SetScript("OnLeave", GameTooltip_Hide)
 	row.toggle:Hide()
 
-	row.detail = AM.CreateText(row, "GameFontDisableSmall", "LEFT")
+	row.detail = AM.CreateText(row, "GameFontDisable", "LEFT")
 	row.detail:SetPoint("LEFT", row.title, "RIGHT", 10, 0)
-	row.detail:SetPoint("RIGHT", row, "RIGHT", -150, 0)
+	row.detail:SetPoint("RIGHT", row.headerBar, "RIGHT", -150, 0)
 
 	-- Bag / letter header inside a section: icon, name, details
 	row.subIcon = row:CreateTexture(nil, "ARTWORK")
 	row.subIcon:SetSize(16, 16)
 	row.subIcon:SetPoint("BOTTOMLEFT", 10, 3)
-	row.subTitle = AM.CreateText(row, "GameFontHighlightSmall", "LEFT")
+	row.subTitle = AM.CreateText(row, "GameFontHighlight", "LEFT")
 	row.subTitle:SetPoint("LEFT", row.subIcon, "RIGHT", 5, 0)
-	row.subDetail = AM.CreateText(row, "GameFontDisableSmall", "LEFT")
+	row.subDetail = AM.CreateText(row, "GameFontDisable", "LEFT")
 	row.subDetail:SetPoint("LEFT", row.subTitle, "RIGHT", 8, 0)
 	row.subDetail:SetPoint("RIGHT", row, "RIGHT", -10, 0)
-	row.line = row:CreateTexture(nil, "ARTWORK")
-	row.line:SetColorTexture(1, 0.82, 0, 0.25)
-	row.line:SetHeight(1)
-	row.line:SetPoint("BOTTOMLEFT", 0, 2)
-	row.line:SetPoint("BOTTOMRIGHT", 0, 2)
 	row.footer = AM.CreateText(row, "GameFontNormal", "LEFT")
 	row.footer:SetPoint("LEFT", 2, -3)
 	row.topLine = row:CreateTexture(nil, "ARTWORK")
@@ -155,6 +146,9 @@ end
 -- Returns true when the row is a header or footer
 local function FillHeader(row, data)
 	local header, footer, sub = data.header, data.footer, data.subheader
+	row.title:SetPoint("LEFT", row.headerBar, "LEFT", AM.FillSectionHeader(row, header ~= nil, data.fold), 0)
+	row.note:SetShown(data.note ~= nil)
+	row.note:SetText(data.note or "")
 	row.subIcon:SetShown(sub ~= nil)
 	row.subTitle:SetShown(sub ~= nil)
 	row.subDetail:SetShown(sub ~= nil)
@@ -167,11 +161,11 @@ local function FillHeader(row, data)
 	if data.toggle then
 		row.toggle.key = data.toggle
 		row.toggle.label:SetText(SPLIT[data.toggle].label)
+		row.toggle:SetPoint("RIGHT", row.headerBar, "RIGHT", -18 - row.toggle.label:GetStringWidth(), 0)
 		row.toggle:SetChecked(AltMasterDB.settings.inventorySplit[data.toggle] and true or false)
 	end
 	row.title:SetShown(header ~= nil)
 	row.detail:SetShown(header ~= nil)
-	row.line:SetShown(header ~= nil)
 	row.footer:SetShown(footer ~= nil)
 	row.topLine:SetShown(footer ~= nil)
 	if header then
@@ -179,17 +173,32 @@ local function FillHeader(row, data)
 		row.detail:SetText(data.detail or "")
 	end
 	if footer then row.footer:SetText(footer) end
-	return header ~= nil or footer ~= nil or sub ~= nil
+	return header ~= nil or footer ~= nil or sub ~= nil or data.note ~= nil
 end
 
 local function RowHeight(data, default)
 	if data.header then return HEADER_H end
 	if data.subheader then return SUBHEADER_H end
 	if data.footer then return FOOTER_H end
+	if data.note then return NOTE_H end
 	return default
 end
 
-local TotalText, CountOf, SortItems, AddItemRows = AM.TotalText, AM.CountItems, AM.SortItems, AM.AddItemRows
+local TotalText, CountOf, SortItems = AM.TotalText, AM.CountItems, AM.SortItems
+
+-- Adds items to the rows: perRow items per row in the icon view, or one per row in the list view
+-- (perRow nil). where: their location, or a table with the location of each item.
+local function AddItems(rows, items, perRow, where)
+	if perRow then return AM.AddItemRows(rows, items, perRow) end
+	for _, it in ipairs(items) do
+		table.insert(rows, { item = it, source = type(where) == "table" and where[it] or where })
+	end
+end
+
+-- The setting with the view of what is shown now: one character, or every character
+local function ViewKey()
+	return state.allChars and "inventoryViewAll" or "inventoryView"
+end
 
 local function GridInitRow(row)
 	row.buttons = {}
@@ -205,6 +214,21 @@ local function GridFillRow(row, data)
 		local b = row.buttons[i]
 		if not b then
 			b = AM.CreateItemButton(row, ITEM_SIZE, true)
+			-- Items of every character: the owners that the counts in the item's tooltip
+			-- (Integrations/Tooltip.lua) leave out: equipped items, or all if that option is off
+			b:HookScript("OnEnter", function(self)
+				local it = self.item
+				if not it or not it.owners then return end
+				local all = not (it.id and AltMasterDB.settings.tooltipOwners)
+				local first = true
+				for _, o in ipairs(it.owners) do
+					if all or o.source == "equip" then
+						if first then GameTooltip:AddLine(" "); first = false end
+						GameTooltip:AddDoubleLine(AM.ColoredName(o.char), o.n .. "x  ·  " .. SOURCE_LABEL[o.source], 1, 1, 1, 1, 1, 1)
+					end
+				end
+				GameTooltip:Show()
+			end)
 			b:SetPoint("TOPLEFT", row, "TOPLEFT", 4 + (i - 1) * (ITEM_SIZE + ITEM_GAP), -4)
 			row.buttons[i] = b
 		end
@@ -216,19 +240,27 @@ local function GridFillRow(row, data)
 end
 
 ---------------------------------------------------------------------------
--- Search results across all characters
+-- List view: one item per row, with its owner when the items of every character are shown
 ---------------------------------------------------------------------------
 local function ResultInitRow(row)
 	row.item = AM.CreateItemButton(row, 20)
 	row.item:SetPoint("LEFT", 4, 0)
-	row.name = AM.CreateText(row, "GameFontHighlightSmall", "LEFT", 250)
+	row.name = AM.CreateText(row, "GameFontHighlight", "LEFT", 250)
 	row.name:SetPoint("LEFT", row.item, "RIGHT", 6, 0)
-	row.owner = AM.CreateText(row, "GameFontHighlightSmall", "LEFT", 150)
+	row.owner = AM.CreateText(row, "GameFontHighlight", "LEFT", 150)
 	row.owner:SetPoint("LEFT", row, "LEFT", 290, 0)
-	row.where = AM.CreateText(row, "GameFontDisableSmall", "LEFT", 170)
-	row.where:SetPoint("LEFT", row, "LEFT", 445, 0)
+	row.where = AM.CreateText(row, "GameFontDisable", "LEFT", 140)
 	InitHeader(row)
+	-- The whole row shows the item's tooltip
+	row:SetScript("OnEnter", function(self)
+		if self.item:IsShown() then self.item:GetScript("OnEnter")(self.item) end
+	end)
+	row:SetScript("OnLeave", GameTooltip_Hide)
 	row:SetScript("OnClick", function(self)
+		if IsModifiedClick("CHATLINK") or IsModifiedClick("DRESSUP") then
+			if self.item:IsShown() then self.item:Click() end
+			return
+		end
 		if not self.char then return end
 		AM.inventorySelected = self.char.guid
 		state.allChars = false
@@ -246,11 +278,13 @@ local function ResultFillRow(row, r)
 		row.stripe:Hide()
 		return
 	end
+	local item = r.item or r -- one character's items come as { item =, source = }
 	row.char = r.char
-	row.item:SetItem(r)
-	row.name:SetText(r.link or r.name or "?")
-	row.owner:SetText(AM.ColoredName(r.char))
-	row.where:SetText(r.n .. "x  ·  " .. SOURCE_LABEL[r.source])
+	row.item:SetItem(item)
+	row.name:SetText(item.link or item.name or "?")
+	row.owner:SetText(r.char and AM.ColoredName(r.char) or "")
+	row.where:SetPoint("LEFT", row, "LEFT", r.char and 445 or 290, 0)
+	row.where:SetText((item.n or 1) .. "x  ·  " .. SOURCE_LABEL[r.source])
 end
 
 ---------------------------------------------------------------------------
@@ -264,7 +298,16 @@ end
 
 
 local function Wanted(src)
-	return state.source == "all" or state.source == src
+	return not state.hidden[src]
+end
+
+-- The locations turned on in the Filter menu, in section order
+local function WantedList()
+	local list = {}
+	for _, src in ipairs(SECTION_ORDER) do
+		if Wanted(src) then table.insert(list, src) end
+	end
+	return list
 end
 
 -- Matching items of a list, sorted
@@ -291,8 +334,8 @@ local function GroupHeader(src, g, found)
 			table.insert(parts, (left < MAIL_WARN_SECONDS and "|cffff3030" or "") .. "expires in "
 				.. (left > 0 and AM.FormatDuration(left) or "now") .. "|r")
 		end
-		if g.money then table.insert(parts, AM.FormatGold(g.money)) end
-		if g.cod then table.insert(parts, "|cffff8040COD|r " .. AM.FormatGold(g.cod)) end
+		if g.money then table.insert(parts, AM.FormatGoldAt("inventory", g.money)) end
+		if g.cod then table.insert(parts, "|cffff8040COD|r " .. AM.FormatGoldAt("inventory", g.cod)) end
 		if #g.items == 0 then table.insert(parts, "no items") end
 		local title = (g.sender and ("From " .. g.sender) or "Letter") .. ((g.subject and g.subject ~= "") and (": " .. g.subject) or "")
 		return { subheader = title, icon = LETTER_ICON, detail = prefix .. table.concat(parts, "  ·  ") }
@@ -301,15 +344,18 @@ local function GroupHeader(src, g, found)
 		detail = prefix .. string.format("%d of %d free", g.free or 0, g.slots or 0) }
 end
 
--- Every matching item of the selected locations, in one list
+-- Every matching item of the selected locations, in one list, and the location of each
 local function CollectItems(c)
-	local out = {}
+	local out, where = {}, {}
 	for _, src in ipairs(SECTION_ORDER) do
 		if Wanted(src) then
-			for _, it in ipairs(ItemsOf(c, src)) do table.insert(out, it) end
+			for _, it in ipairs(ItemsOf(c, src)) do
+				table.insert(out, it)
+				where[it] = src
+			end
 		end
 	end
-	return SortItems(out)
+	return SortItems(out), where
 end
 
 -- Section header details: free slots, when it was recorded, mail summary
@@ -328,7 +374,7 @@ local function SectionDetail(c, src, count)
 	elseif src == "mail" then
 		if not c.mailScanned then return "|cffff8040not recorded yet: open a mailbox once with this character|r" end
 		local parts = { string.format("%d letters", c.mailLetters or 0) }
-		if (c.mailMoney or 0) > 0 then table.insert(parts, AM.FormatGold(c.mailMoney)) end
+		if (c.mailMoney or 0) > 0 then table.insert(parts, AM.FormatGoldAt("inventory", c.mailMoney)) end
 		if c.mailExpires then
 			local left = c.mailExpires - time()
 			table.insert(parts, (left < MAIL_WARN_SECONDS and "|cffff3030" or "") .. "first expires in "
@@ -341,16 +387,38 @@ local function SectionDetail(c, src, count)
 end
 
 
--- Grid rows: section headers followed by their items
+-- Locations never recorded for this character, and how to record them
+local NOT_RECORDED = {
+	bags = { field = "bagSlots", how = "log in" },
+	bank = { field = "bankScanned", how = "visit the bank" },
+	mail = { field = "mailScanned", how = "open a mailbox" },
+	auctions = { field = "auctionsScanned", how = "open the auction house" },
+	equip = { field = "equipScanned", how = "log in" },
+}
+
+-- Rows: section headers followed by their items (perRow: see AddItems). With several locations shown, the ones
+-- without anything in them are only named, in one line at the end.
 local function SectionRows(c, perRow)
 	local rows, total, count = {}, 0, 0
+	local searching = state.search ~= ""
+	local several = #WantedList() > 1
+	local empty, missing = {}, {}
 	for _, src in ipairs(SECTION_ORDER) do
 		if Wanted(src) then
 			local items = ItemsOf(c, src)
 			total = total + #items
 			count = count + CountOf(items)
-			-- While searching, sections without matches are left out
-			if #items > 0 or state.search == "" then
+			local nothing = #items == 0 and not (src == "mail" and (c.mailLetters or 0) > 0)
+			if nothing and not searching and several then
+				local info = NOT_RECORDED[src]
+				if c[info.field] then
+					table.insert(empty, SOURCE_LABEL[src])
+				else
+					table.insert(missing, SOURCE_LABEL[src] .. " (" .. info.how .. ")")
+				end
+			-- While searching, sections without matches are left out, and the others are all open
+			elseif #items > 0 or not searching then
+				local closed = not searching and AM.SectionCollapsed(src)
 				local detail = SectionDetail(c, src, #items)
 				if state.search ~= "" then
 					detail = string.format("|cffffffff%s found|r  ·  %s", AM.FormatNumber(CountOf(items)), detail)
@@ -358,23 +426,44 @@ local function SectionRows(c, perRow)
 				local split = SPLIT[src]
 				local groups = split and c[split.field]
 				local splitOn = split and AltMasterDB.settings.inventorySplit[src]
-				table.insert(rows, { header = SOURCE_LABEL[src], detail = detail, toggle = split and src or nil })
-				if splitOn and groups then
+				table.insert(rows, { header = SOURCE_LABEL[src], detail = detail, toggle = split and not closed and src or nil,
+					fold = not searching and src or nil })
+				if closed then
+					-- Only the header
+				elseif splitOn and groups then
 					-- One group per bag / letter (while searching, only groups with matches)
 					for _, g in ipairs(groups) do
 						local groupItems = Filter(g.items)
 						if #groupItems > 0 or state.search == "" then
 							table.insert(rows, GroupHeader(src, g, state.search ~= "" and CountOf(groupItems) or nil))
-							AddItemRows(rows, groupItems, perRow)
+							AddItems(rows, groupItems, perRow, src)
 						end
 					end
 				else
-					AddItemRows(rows, items, perRow)
+					AddItems(rows, items, perRow, src)
 				end
 			end
 		end
 	end
+	if #empty > 0 then table.insert(rows, { note = "Empty: " .. table.concat(empty, ", ") }) end
+	if #missing > 0 then
+		table.insert(rows, { note = "|cffff8040Not recorded yet: " .. table.concat(missing, ", ") .. "|r" })
+	end
 	return rows, total, count
+end
+
+-- Rows in one section per item type
+local function TypeRows(items, perRow, where)
+	local rows = {}
+	local searching = state.search ~= ""
+	for _, t in ipairs(AM.GroupByType(items)) do
+		local fold = "type:" .. t.key
+		local count = CountOf(t.items)
+		table.insert(rows, { header = t.label, fold = not searching and fold or nil,
+			detail = string.format("%s %s", AM.FormatNumber(count), searching and "found" or count == 1 and "item" or "items") })
+		if searching or not AM.SectionCollapsed(fold) then AddItems(rows, t.items, perRow, where) end
+	end
+	return rows
 end
 
 local function CollectAllChars()
@@ -401,10 +490,52 @@ local function CollectAllChars()
 	return out
 end
 
--- All-alts results: optionally one section per location, then the total
-local function ResultRows(results, useSections)
+-- One entry per item, with the total count, instead of one per stack.
+-- owners: { { char =, source =, n = }, ... }, one per character and location
+local function MergeItems(results)
+	local out, byKey = {}, {}
+	for _, r in ipairs(results) do
+		-- With the name: the same item can have several suffixes ("... of the Bear")
+		local key = (r.id or "") .. ":" .. (AM.ItemNameFromLink(r.link) or r.name or "")
+		local entry = byKey[key]
+		if not entry then
+			entry = { stacks = 0, n = 0, owners = {}, first = r }
+			byKey[key] = entry
+			table.insert(out, entry)
+		end
+		entry.stacks = entry.stacks + 1
+		entry.n = entry.n + r.n
+		local owner
+		for _, o in ipairs(entry.owners) do
+			if o.char == r.char and o.source == r.source then owner = o end
+		end
+		if owner then
+			owner.n = owner.n + r.n
+		else
+			table.insert(entry.owners, { char = r.char, source = r.source, n = r.n })
+		end
+	end
+	for i, entry in ipairs(out) do
+		local r = entry.first
+		local item = { id = r.id, link = r.link, name = r.name, icon = r.icon, q = r.q }
+		-- A single stack keeps its details (mail expiration, auction price...)
+		if entry.stacks == 1 then
+			for k, v in pairs(r) do item[k] = v end
+		end
+		item.n, item.owners = entry.n, entry.owners
+		out[i] = item
+	end
+	return out
+end
+
+-- All-alts results: in sections by location or type, or together, then the total (perRow: see AddItems)
+local function ResultRows(results, group, perRow)
 	if #results == 0 then return {} end
 	local rows = {}
+	local function Add(list)
+		if perRow then return AddItems(rows, SortItems(MergeItems(list)), perRow) end
+		for _, r in ipairs(list) do table.insert(rows, r) end
+	end
 	local function Summary(list)
 		local count, chars, nChars = 0, {}, 0
 		for _, r in ipairs(list) do
@@ -413,21 +544,31 @@ local function ResultRows(results, useSections)
 		end
 		return count, nChars
 	end
-	if useSections then
+	local sections = {}
+	if group == "type" then
+		for _, t in ipairs(AM.GroupByType(results)) do
+			table.insert(sections, { label = t.label, fold = "type:" .. t.key, items = t.items })
+		end
+	elseif group == "location" then
 		for _, src in ipairs(SECTION_ORDER) do
 			local list = {}
 			for _, r in ipairs(results) do
 				if r.source == src then table.insert(list, r) end
 			end
-			if #list > 0 then
-				local count, nChars = Summary(list)
-				table.insert(rows, { header = SOURCE_LABEL[src], detail = string.format("|cffffffff%s %s|r  ·  %d %s",
-					AM.FormatNumber(count), state.search == "" and "items" or "found", nChars, nChars == 1 and "character" or "characters") })
-				for _, r in ipairs(list) do table.insert(rows, r) end
-			end
+			if #list > 0 then table.insert(sections, { label = SOURCE_LABEL[src], fold = src, items = list }) end
+		end
+	end
+	if #sections > 0 then
+		local searching = state.search ~= ""
+		for _, section in ipairs(sections) do
+			local count, nChars = Summary(section.items)
+			table.insert(rows, { header = section.label, fold = not searching and section.fold or nil,
+				detail = string.format("|cffffffff%s %s|r  ·  %d %s", AM.FormatNumber(count),
+					searching and "found" or count == 1 and "item" or "items", nChars, nChars == 1 and "character" or "characters") })
+			if searching or not AM.SectionCollapsed(section.fold) then Add(section.items) end
 		end
 	else
-		for _, r in ipairs(results) do table.insert(rows, r) end
+		Add(results)
 	end
 	local count, nChars = Summary(results)
 	table.insert(rows, { footer = TotalText(count, #results,
@@ -438,6 +579,34 @@ end
 ---------------------------------------------------------------------------
 -- Panel
 ---------------------------------------------------------------------------
+local NOTHING_SELECTED = "Nothing selected.\nChoose what to show in the Filter menu."
+
+-- Filter menu: a check box per location, then "Only Bags" etc. to pick a single one. The menu stays open.
+local function SetupFilterMenu(dropdown)
+	dropdown:SetupMenu(function(_, root)
+		for _, src in ipairs(SECTION_ORDER) do
+			root:CreateCheckbox(SOURCE_LABEL[src], function() return Wanted(src) end, function()
+				state.hidden[src] = (not state.hidden[src]) or nil
+				AM:RefreshUI("inventory")
+			end)
+		end
+		root:CreateDivider()
+		for _, src in ipairs(SECTION_ORDER) do
+			root:CreateButton("Only " .. SOURCE_LABEL[src], function()
+				for _, other in ipairs(SECTION_ORDER) do state.hidden[other] = other ~= src or nil end
+				AM:RefreshUI("inventory")
+				return MenuResponse.Refresh
+			end)
+		end
+	end)
+	-- The game's reset button on the dropdown shows everything again
+	dropdown:SetDefaultCallback(function()
+		wipe(state.hidden)
+		AM:RefreshUI("inventory")
+	end)
+	dropdown:SetIsDefaultCallback(function() return next(state.hidden) == nil end)
+end
+
 local function Create(panel)
 	panelRef = panel
 
@@ -450,7 +619,7 @@ local function Create(panel)
 		function() AM:RefreshUI("inventory") end)
 	sort:SetPoint("TOPLEFT", 0, 0)
 	sort:SetPoint("TOPRIGHT", -14, 0)
-	panel.charList = AM.CreateScrollList(left, 32, CharInitRow, CharFillRow)
+	panel.charList = AM.CreateScrollList(left, 36, CharInitRow, CharFillRow)
 	panel.charList:SetPoint("TOPLEFT", 0, -30)
 	panel.charList:SetPoint("BOTTOMRIGHT", -14, 0)
 
@@ -466,35 +635,25 @@ local function Create(panel)
 	right:SetPoint("BOTTOMRIGHT", 0, 0)
 	panel.right = right
 
-	panel.sourceButtons = {}
-	local prev
-	for _, src in ipairs(SOURCES) do
-		local b = AM.CreateButton(right, src.label, 64, function()
-			state.source = src.key
-			AM:RefreshUI("inventory")
-		end)
-		if prev then b:SetPoint("LEFT", prev, "RIGHT", 4, 0) else b:SetPoint("TOPLEFT", 0, 0) end
-		b.key = src.key
-		panel.sourceButtons[#panel.sourceButtons + 1] = b
-		prev = b
-	end
+	panel.filter = CreateFrame("DropdownButton", nil, right, "WowStyle1FilterDropdownTemplate")
+	panel.filter:SetPoint("TOPLEFT", 2, -2)
+	SetupFilterMenu(panel.filter)
 
-	panel.search = AM.CreateSearchBox(right, 150, function(text)
+	panel.search = AM.CreatePanelSearchBox(panel, function(text)
 		state.search = text:lower()
 		AM:RefreshUI("inventory")
 	end)
-	panel.search:SetPoint("LEFT", prev, "RIGHT", 16, 0)
 
-	local check = CreateFrame("CheckButton", nil, right, "UICheckButtonTemplate")
-	check:SetSize(24, 24)
-	check:SetPoint("LEFT", panel.search, "RIGHT", 6, 0)
+	local check = AM.CreateCheckBox(right, 18)
 	check:SetScript("OnClick", function(self)
 		state.allChars = self:GetChecked() and true or false
 		AM:RefreshUI("inventory")
 	end)
-	check.label = AM.CreateText(check, "GameFontNormalSmall", "LEFT")
-	check.label:SetPoint("LEFT", check, "RIGHT", 0, 1)
+	check.label = AM.CreateText(check, "GameFontNormal", "LEFT")
+	check.label:SetPoint("LEFT", check, "RIGHT", 4, 0)
 	check.label:SetText("All alts")
+	-- Left of the search box, which it applies to
+	check:SetPoint("RIGHT", panel.search, "LEFT", -16 - check.label:GetStringWidth(), 0)
 	check:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:AddLine("Search all characters")
@@ -504,43 +663,56 @@ local function Create(panel)
 	check:SetScript("OnLeave", GameTooltip_Hide)
 	panel.allCheck = check
 
-	-- One grid, or one section per location
-	local sections = CreateFrame("CheckButton", nil, right, "UICheckButtonTemplate")
-	sections:SetSize(24, 24)
-	sections.label = AM.CreateText(sections, "GameFontNormalSmall", "LEFT")
-	sections.label:SetPoint("LEFT", sections, "RIGHT", 0, 1)
-	sections.label:SetText("Sections")
-	sections:SetPoint("TOPRIGHT", right, "TOPRIGHT", -24 - sections.label:GetStringWidth(), -26)
-	sections:SetChecked(AltMasterDB.settings.inventorySections)
-	sections:SetScript("OnClick", function(self)
-		AltMasterDB.settings.inventorySections = self:GetChecked() and true or false
+	-- The locations shown, on the right of the second line; empty when all of them are
+	panel.filterText = AM.CreateText(right, "GameFontHighlight", "RIGHT")
+	panel.filterText:SetPoint("TOPRIGHT", -20, -33)
+
+	-- One section per location or per type, or every item together
+	panel.group = AM.CreateGroupDropdown(right, "inventoryGroup", {
+		{ value = "location", label = "Location" },
+		{ value = "type", label = "Type" },
+		{ value = "none", label = "None" },
+	}, function() AM:RefreshUI("inventory") end)
+	panel.group:SetPoint("LEFT", panel.filter, "RIGHT", 14, 0) -- room for the filter's reset button
+
+	-- List or icons; one choice for a single character and another for All alts
+	local list = AM.CreateCheckBox(right, 18)
+	list.label = AM.CreateText(list, "GameFontNormal", "LEFT")
+	list.label:SetPoint("LEFT", list, "RIGHT", 4, 0)
+	list.label:SetText("List")
+	list:SetPoint("LEFT", panel.group, "RIGHT", 10, 0)
+	list:SetScript("OnClick", function(self)
+		AltMasterDB.settings[ViewKey()] = self:GetChecked() and "list" or "icons"
 		AM:RefreshUI("inventory")
 	end)
-	sections:SetScript("OnEnter", function(self)
+	list:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:AddLine("Sections")
-		GameTooltip:AddLine("Checked: Bags, Bank, Mail, Auctions and Equipped in separate sections.", 1, 1, 1, true)
-		GameTooltip:AddLine("Unchecked: every item in one grid.", 1, 1, 1, true)
+		GameTooltip:AddLine("List")
+		GameTooltip:AddLine("Checked: one item per line, with its name.", 1, 1, 1, true)
+		GameTooltip:AddLine("Unchecked: item icons, like in the bags.", 1, 1, 1, true)
+		GameTooltip:AddLine("Saved separately for one character and for All alts.", 0.7, 0.7, 0.7, true)
 		GameTooltip:Show()
 	end)
-	sections:SetScript("OnLeave", GameTooltip_Hide)
-	panel.sectionsCheck = sections
+	list:SetScript("OnLeave", GameTooltip_Hide)
+	panel.listCheck = list
 
-	panel.info = AM.CreateText(right, "GameFontNormalSmall", "LEFT")
-	panel.info:SetPoint("TOPLEFT", 2, -30)
-	panel.info:SetPoint("RIGHT", sections, "LEFT", -8, 0)
+	panel.info = AM.CreateText(right, "GameFontNormal", "LEFT")
+	panel.collapseAll = AM.CreateCollapseAllButton(right, panel.info, function() AM:RefreshUI("inventory") end)
+	panel.collapseAll:SetPoint("TOPLEFT", 0, -28)
+	panel.info:SetPoint("LEFT", panel.collapseAll, "LEFT", 2, 0)
+	panel.info:SetPoint("RIGHT", panel.filterText, "LEFT", -8, 0)
 	panel.info:SetWordWrap(false)
 
 	panel.grid = AM.CreateScrollList(right, GRID_ROW_H, GridInitRow, GridFillRow, function(data)
 		return RowHeight(data, GRID_ROW_H)
 	end)
-	panel.grid:SetPoint("TOPLEFT", 0, -48)
+	panel.grid:SetPoint("TOPLEFT", 0, -54)
 	panel.grid:SetPoint("BOTTOMRIGHT", -20, 0)
 
 	panel.results = AM.CreateScrollList(right, 24, ResultInitRow, ResultFillRow, function(data)
 		return RowHeight(data, 24)
 	end)
-	panel.results:SetPoint("TOPLEFT", 0, -48)
+	panel.results:SetPoint("TOPLEFT", 0, -54)
 	panel.results:SetPoint("BOTTOMRIGHT", -20, 0)
 
 	panel.empty = AM.CreateText(right, "GameFontDisable", "CENTER", 500)
@@ -562,63 +734,74 @@ local function Refresh(panel)
 	end
 	panel.charList:SetList(chars)
 
-	for _, b in ipairs(panel.sourceButtons) do
-		b:SetEnabled(b.key ~= state.source)
-	end
+	local wanted = WantedList()
+	-- The only location shown, if there is just one
+	local single = #wanted == 1 and wanted[1] or nil
+	local labels = {}
+	for _, src in ipairs(wanted) do table.insert(labels, SOURCE_LABEL[src]) end
+	panel.filterText:SetText(#wanted == 0 and "|cffff8040Nothing selected|r"
+		or #wanted < #SECTION_ORDER and table.concat(labels, ", ") or "")
+	panel.filter:ValidateResetState()
 
 	panel.empty:Hide()
 
+	local listView = AltMasterDB.settings[ViewKey()] == "list"
+	local shownList = listView and panel.results or panel.grid
+	local perRow = not listView and AM.ItemsPerRow(panel.grid:GetWidth(), ITEM_SIZE, ITEM_GAP, "itemColumns") or nil
+	panel.listCheck:SetChecked(listView)
+	local group = AltMasterDB.settings.inventoryGroup
+	panel.group:Sync()
+	ShowList(panel, listView and "results" or "grid")
+
 	if state.allChars then
-		ShowList(panel, "results")
-		-- Without a search: every item of every character (filtered by Bags / Bank / ...)
+		-- Without a search: every item of every character (of the locations in the filter)
 		local results = CollectAllChars()
-		panel.sectionsCheck:SetChecked(AltMasterDB.settings.inventorySections)
-		panel.results:SetList(ResultRows(results, AltMasterDB.settings.inventorySections))
+		local rows = ResultRows(results, group, perRow)
+		shownList:SetList(rows)
+		panel.collapseAll:SetSections(rows)
 		if state.search == "" then
 			panel.info:SetText(string.format("%d items across all characters  ·  type an item name to search", #results))
 		else
 			panel.info:SetText(string.format("%d results across all characters", #results))
 		end
 		if #results == 0 then
-			panel.empty:SetText(state.search == "" and "No items recorded yet." or "No character has this item.")
+			panel.empty:SetText(#wanted == 0 and NOTHING_SELECTED
+				or state.search == "" and "No items recorded yet." or "No character has this item.")
 			panel.empty:Show()
 		end
 		return
 	end
 
-	ShowList(panel, "grid")
 	local c = AltMasterDB.chars[AM.inventorySelected]
-	if not c then panel.grid:SetList({}); return end
+	if not c then shownList:SetList({}); panel.collapseAll:SetSections({}); return end
 
-	local width = panel.grid:GetWidth()
-	local perRow = AM.ItemsPerRow(width, ITEM_SIZE, ITEM_GAP, "itemColumns")
-	local useSections = AltMasterDB.settings.inventorySections
-	panel.sectionsCheck:SetChecked(useSections)
+	local byLocation = group == "location"
 	local rows, itemCount, count = {}, 0, 0
-	if useSections then
+	if byLocation then
 		rows, itemCount, count = SectionRows(c, perRow)
 	else
-		local items = CollectItems(c)
+		local items, where = CollectItems(c)
 		itemCount, count = #items, CountOf(items)
-		AddItemRows(rows, items, perRow)
+		if group == "type" then rows = TypeRows(items, perRow, where) else AddItems(rows, items, perRow, where) end
 	end
 	-- While searching: total of what was found, under the items
 	if state.search ~= "" and itemCount > 0 then
 		table.insert(rows, { footer = TotalText(count, itemCount) })
 	end
-	panel.grid:SetList(rows)
+	shownList:SetList(rows)
+	panel.collapseAll:SetSections(rows)
 
 	local parts = { AM.ColoredName(c) }
-	if state.source == "auctions" then
+	if single == "auctions" then
 		if c.auctionsScanned then table.insert(parts, AuctionSummary(c)) end
-	elseif state.source == "mail" then
+	elseif single == "mail" then
 		if c.mailScanned then
 			table.insert(parts, string.format("%d letters", c.mailLetters or 0))
 			if (c.mailHidden or 0) > 0 then
 				table.insert(parts, string.format("|cffff8040+%d not loaded (server shows 50)|r", c.mailHidden))
 			end
 			if (c.mailMoney or 0) > 0 then
-				table.insert(parts, "Money: " .. AM.FormatGold(c.mailMoney))
+				table.insert(parts, "Money: " .. AM.FormatGoldAt("inventory", c.mailMoney))
 			end
 			if c.mailExpires then
 				local left = c.mailExpires - time()
@@ -628,28 +811,31 @@ local function Refresh(panel)
 			table.insert(parts, "seen " .. AM.FormatAgo(c.mailScanned))
 		end
 	else
-		if c.bagSlots then
+		-- Grouped by location, these are in the section headers
+		if c.bagSlots and not byLocation and Wanted("bags") then
 			table.insert(parts, string.format("Bags: %d of %d free", c.bagFree or 0, c.bagSlots))
 		end
-		if c.bankScanned then
+		if c.bankScanned and not byLocation and Wanted("bank") then
 			table.insert(parts, string.format("Bank: %d of %d free (seen %s)", c.bankFree or 0, c.bankSlots or 0, AM.FormatAgo(c.bankScanned)))
 		end
-		table.insert(parts, AM.FormatGold(c.money))
+		table.insert(parts, AM.FormatGoldAt("inventory", c.money))
 	end
 	panel.info:SetText(table.concat(parts, "   ·   "))
 
-	if itemCount == 0 and not (useSections and state.search == "") then
-		if state.search ~= "" then
+	if itemCount == 0 and (#wanted == 0 or not (byLocation and state.search == "")) then
+		if #wanted == 0 then
+			panel.empty:SetText(NOTHING_SELECTED)
+		elseif state.search ~= "" then
 			panel.empty:SetText("No items found.")
-		elseif state.source == "bank" and not c.bankScanned then
+		elseif single == "bank" and not c.bankScanned then
 			panel.empty:SetText("Bank not recorded yet.\nVisit the bank once with this character.")
-		elseif state.source == "auctions" and not c.auctionsScanned then
+		elseif single == "auctions" and not c.auctionsScanned then
 			panel.empty:SetText("Auctions not recorded yet.\nOpen the auction house once with this character.")
-		elseif state.source == "auctions" then
+		elseif single == "auctions" then
 			panel.empty:SetText("No auctions.")
-		elseif state.source == "mail" and not c.mailScanned then
+		elseif single == "mail" and not c.mailScanned then
 			panel.empty:SetText("Mailbox not recorded yet.\nOpen a mailbox once with this character.")
-		elseif state.source == "mail" then
+		elseif single == "mail" then
 			panel.empty:SetText("No items in the mailbox.")
 		else
 			panel.empty:SetText("Nothing here.")
@@ -658,4 +844,5 @@ local function Refresh(panel)
 	end
 end
 
-AM:RegisterPanel({ key = "inventory", label = "Inventory", create = Create, refresh = Refresh })
+AM:RegisterPanel({ key = "inventory", label = "Inventory", icon = "Interface\\Icons\\INV_Misc_Bag_08",
+	create = Create, refresh = Refresh })

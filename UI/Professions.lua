@@ -1,40 +1,54 @@
--- AltMaster: "Professions" tab
+-- AltMaster: "Professions" tab: one column per profession with the skill of each character, and a
+-- search for what the characters can craft
 local _, AM = ...
 
 local S = AM.SKILL
-local ICON_W = 24
--- Splits the character's professions into the 5 columns
-local function Slots(c)
-	local slots = {}
-	local primaries = {}
-	for key, p in pairs(c.profs or {}) do
-		if key == S.COOKING then slots[3] = p
-		elseif key == S.FIRST_AID then slots[4] = p
-		elseif key == S.FISHING then slots[5] = p
-		else table.insert(primaries, p) end
-	end
-	table.sort(primaries, function(a, b) return (a.name or "") < (b.name or "") end)
-	slots[1], slots[2] = primaries[1], primaries[2]
-	return slots
-end
+local ICON_W = 29
+local SEARCH_H = 28 -- space of the search box, above the table
 
--- Rows are { char = c, slots = Slots(c) }. Profession columns sort by skill.
-local function SkillOf(i)
-	return function(e)
-		local p = e.slots[i]
-		return p and (p.rank or 0) or nil
-	end
+-- The columns, by group; each group is sorted by name. optional: shown only when a character has it
+local GROUPS = {
+	{ -- crafting
+		{ id = S.ALCHEMY, label = "Alchemy", icon = "Trade_Alchemy" },
+		{ id = S.BLACKSMITHING, label = "Blacksmithing", icon = "Trade_BlackSmithing" },
+		{ id = S.ENCHANTING, label = "Enchanting", icon = "Trade_Engraving" },
+		{ id = S.ENGINEERING, label = "Engineering", icon = "Trade_Engineering" },
+		{ id = S.INSCRIPTION, label = "Inscription", icon = "INV_Inscription_Tradeskill01", optional = true },
+		{ id = S.JEWELCRAFTING, label = "Jewelcrafting", icon = "INV_Misc_Gem_01", optional = true },
+		{ id = S.LEATHERWORKING, label = "Leatherworking", icon = "Trade_LeatherWorking" },
+		{ id = S.TAILORING, label = "Tailoring", icon = "Trade_Tailoring" },
+	},
+	{ -- gathering
+		{ id = S.HERBALISM, label = "Herbalism", icon = "Trade_Herbalism" },
+		{ id = S.MINING, label = "Mining", icon = "Trade_Mining" },
+		{ id = S.SKINNING, label = "Skinning", icon = "INV_Misc_Pelt_Wolf_01" },
+	},
+	{ -- secondary
+		{ id = S.COOKING, label = "Cooking", icon = "INV_Misc_Food_15" },
+		{ id = S.FIRST_AID, label = "First Aid", icon = "Spell_Holy_SealOfSacrifice" },
+		{ id = S.FISHING, label = "Fishing", icon = "Trade_Fishing" },
+	},
+}
+
+local PROFESSIONS = {} -- the ones above in column order, each with its column's key
+local owned = {}       -- [skill line] = true when some character has the profession
+
+local function FindProf(c, id)
+	return c.profs and c.profs[id]
 end
 
 local CreateCell -- defined below
 
-local function CellColumn(key, label, width, i)
-	return { key = key, label = label, width = width, minWidth = 50, descFirst = true, value = SkillOf(i),
+local function ProfessionColumn(def)
+	return { key = def.key, label = def.label, icon = "Interface\\Icons\\" .. def.icon, width = 72, minWidth = 40,
+		justify = "CENTER", descFirst = true,
+		shown = def.optional and function() return owned[def.id] end or nil,
+		value = function(e)
+			local p = FindProf(e.char, def.id)
+			return p and (p.rank or 0) or nil
+		end,
 		create = function(row) return CreateCell(row) end,
-		layout = function(cell, w)
-			cell:SetWidth(math.max(10, w - 4))
-			cell.text:SetWidth(math.max(10, w - 26))
-		end }
+		layout = function(cell, w) cell:SetWidth(math.max(10, w - 6)) end }
 end
 
 local COLS = {
@@ -44,13 +58,16 @@ local COLS = {
 		layout = AM.LayoutNameCell },
 	{ key = "level", label = "Lvl", width = 34, minWidth = 28, justify = "CENTER", descFirst = true,
 		value = function(e) return e.char.level end },
-	CellColumn("prof1", "Profession 1", 130, 1),
-	CellColumn("prof2", "Profession 2", 130, 2),
-	CellColumn("cooking", "Cooking", 120, 3),
-	CellColumn("firstAid", "First Aid", 120, 4),
-	CellColumn("fishing", "Fishing", 120, 5),
 }
-local CELL_KEYS = { "prof1", "prof2", "cooking", "firstAid", "fishing" }
+
+for _, group in ipairs(GROUPS) do
+	table.sort(group, function(a, b) return a.label < b.label end)
+	for _, def in ipairs(group) do
+		def.key = "skill" .. def.id
+		table.insert(PROFESSIONS, def)
+		table.insert(COLS, ProfessionColumn(def))
+	end
+end
 
 local function TieBreak(a, b)
 	if (a.char.level or 0) ~= (b.char.level or 0) then return (a.char.level or 0) > (b.char.level or 0) end
@@ -72,11 +89,14 @@ function AM:OpenProfession(char, prof)
 	end
 end
 
--- Shift-click: put the profession link in the chat box
-function AM:LinkProfession(prof)
-	if prof and prof.link then
-		ChatEdit_InsertLink(prof.link)
-		return true
+-- Same, on one recipe
+function AM:OpenRecipe(char, prof, recipeID)
+	if self:IsCurrent(char) and C_TradeSkillUI.OpenRecipe then
+		-- The game's window has to be loaded to answer the event that selects the recipe
+		C_AddOns.LoadAddOn("Blizzard_Professions")
+		C_TradeSkillUI.OpenRecipe(recipeID)
+	else
+		self:ShowProfessionWindow(char, prof, recipeID)
 	end
 end
 
@@ -138,9 +158,6 @@ local function CellTooltip(cell)
 			GameTooltip:AddLine("Recipes not recorded yet: log in with this", 1, 0.5, 0.25)
 			GameTooltip:AddLine("character and open this profession once.", 1, 0.5, 0.25)
 		end
-		if p.link then
-			GameTooltip:AddLine("Shift-click: link in chat.", 0.6, 0.6, 0.6)
-		end
 	end
 	GameTooltip:Show()
 end
@@ -148,12 +165,9 @@ end
 function CreateCell(row)
 	local cell = CreateFrame("Button", nil, row)
 	cell:SetSize(100, AM.CHAR_ROW_HEIGHT - 4)
-	cell.icon = cell:CreateTexture(nil, "ARTWORK")
-	cell.icon:SetSize(16, 16)
-	cell.icon:SetPoint("LEFT", 2, 0)
-	cell.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-	cell.text = AM.CreateText(cell, "GameFontHighlightSmall", "LEFT", 80)
-	cell.text:SetPoint("LEFT", cell.icon, "RIGHT", 4, 0)
+	cell.text = AM.CreateText(cell, "GameFontHighlight", "CENTER")
+	cell.text:SetPoint("LEFT")
+	cell.text:SetPoint("RIGHT")
 	local hl = cell:CreateTexture(nil, "HIGHLIGHT")
 	hl:SetAllPoints()
 	hl:SetColorTexture(1, 1, 1, 0.08)
@@ -161,7 +175,6 @@ function CreateCell(row)
 	cell:SetScript("OnLeave", GameTooltip_Hide)
 	cell:SetScript("OnClick", function(self)
 		if not self.prof or self.prof.gathering then return end
-		if IsShiftKeyDown() and AM:LinkProfession(self.prof) then return end
 		AM:OpenProfession(self.char, self.prof)
 	end)
 	return cell
@@ -169,37 +182,128 @@ end
 
 local function InitRow(row)
 	row.classIcon = row:CreateTexture(nil, "ARTWORK")
-	row.classIcon:SetSize(18, 18)
+	row.classIcon:SetSize(AM.CHAR_ICON_SIZE, AM.CHAR_ICON_SIZE)
 	row.classIcon:SetPoint("LEFT", 3, 0)
 end
 
 local function FillRow(row, entry)
-	local c, slots = entry.char, entry.slots
-	AM.SetClassIcon(row.classIcon, c.class)
+	local c = entry.char
+	AM.SetCharIcon(row.classIcon, c)
 	AM.FillNameCell(row.cells.name, c)
 	row.cells.level:SetText(c.level or "?")
-	for i, key in ipairs(CELL_KEYS) do
-		local cell = row.cells[key]
-		local p = slots[i]
+	for _, def in ipairs(PROFESSIONS) do
+		local cell = row.cells[def.key]
+		local p = FindProf(c, def.id)
 		cell.prof, cell.char = p, c
 		if p then
-			cell.icon:SetTexture(p.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
-			cell.icon:Show()
 			local maxed = p.maxRank and p.rank and p.rank >= p.maxRank
-			local rankText = string.format("%s%d|r|cff808080/%d|r", maxed and "|cff20ff20" or "|cffffffff", p.rank or 0, p.maxRank or 0)
-			local label = (i <= 2) and (p.name .. " ") or ""
-			local mark = (not p.gathering and not p.recipes) and " |cffff8040*|r" or ""
-			cell.text:SetText(label .. rankText .. mark)
-			cell:Enable()
+			local mark = (not p.gathering and not p.recipes) and "|cffff8040*|r" or ""
+			cell.text:SetText(string.format("%s%d|r|cff808080/%d|r%s", maxed and "|cff20ff20" or "|cffffffff", p.rank or 0, p.maxRank or 0, mark))
 		else
-			cell.icon:Hide()
-			cell.text:SetText("|cff505050-|r")
-			cell:Disable()
+			cell.text:SetText("")
 		end
+		cell:SetEnabled(p ~= nil)
 	end
 end
 
+---------------------------------------------------------------------------
+-- Search: what the characters can craft
+---------------------------------------------------------------------------
+local RESULT_H = 26
+local search = ""
+
+-- One result per character and recipe whose item or recipe name has the text
+local function FindRecipes(text)
+	local results = {}
+	for _, c in ipairs(AM:IterateChars()) do
+		for _, p in pairs(c.profs or {}) do
+			for _, r in ipairs(p.recipes or {}) do
+				local item = AM.ItemNameFromLink(r.itemLink) or r.name or "?"
+				if item:lower():find(text, 1, true) or (r.name and r.name:lower():find(text, 1, true)) then
+					table.insert(results, { char = c, prof = p, recipe = r, name = item })
+				end
+			end
+		end
+	end
+	table.sort(results, function(a, b)
+		if a.name ~= b.name then return a.name < b.name end
+		if a.char.name ~= b.char.name then return (a.char.name or "") < (b.char.name or "") end
+		return a.recipe.id < b.recipe.id
+	end)
+	return results
+end
+
+local function ResultLink(recipe)
+	return recipe.itemLink or C_Spell.GetSpellLink(recipe.id)
+end
+
+local function InitResult(row)
+	row.icon = row:CreateTexture(nil, "ARTWORK")
+	row.icon:SetSize(20, 20)
+	row.icon:SetPoint("LEFT", 3, 0)
+	row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	row.name = AM.CreateText(row, "GameFontHighlight", "LEFT", 320)
+	row.name:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
+	row.classIcon = row:CreateTexture(nil, "ARTWORK")
+	row.classIcon:SetSize(AM.CHAR_ICON_SIZE, AM.CHAR_ICON_SIZE)
+	row.classIcon:SetPoint("LEFT", row.name, "RIGHT", 10, 0)
+	row.char = AM.CreateText(row, "GameFontHighlight", "LEFT", 150)
+	row.char:SetPoint("LEFT", row.classIcon, "RIGHT", 5, 0)
+	row.profIcon = row:CreateTexture(nil, "ARTWORK")
+	row.profIcon:SetSize(16, 16)
+	row.profIcon:SetPoint("LEFT", row.char, "RIGHT", 10, 0)
+	row.profIcon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	row.prof = AM.CreateText(row, "GameFontDisable", "LEFT")
+	row.prof:SetPoint("LEFT", row.profIcon, "RIGHT", 5, 0)
+	row.prof:SetPoint("RIGHT", -6, 0)
+	row:SetScript("OnEnter", function(self)
+		local link = ResultLink(self.data.recipe)
+		GameTooltip:SetOwner(self, "ANCHOR_CURSOR_RIGHT")
+		if link then GameTooltip:SetHyperlink(link) else GameTooltip:AddLine(self.data.name) end
+		GameTooltip:AddLine(" ")
+		GameTooltip:AddLine("Click: open this recipe in " .. (self.data.char.name or "?") .. "'s profession window", 0.2, 1, 0.2, true)
+		GameTooltip:Show()
+	end)
+	row:SetScript("OnLeave", GameTooltip_Hide)
+	row:SetScript("OnClick", function(self, button)
+		if button ~= "LeftButton" then return end
+		local d = self.data
+		if IsModifiedClick() then
+			local link = ResultLink(d.recipe)
+			if link then HandleModifiedItemClick(link) end
+			return
+		end
+		AM:OpenRecipe(d.char, d.prof, d.recipe.id)
+	end)
+end
+
+local function FillResult(row, d)
+	row.data = d
+	local _, _, quality, icon = AM.ItemInfo(d.recipe.itemID)
+	local color = quality and ITEM_QUALITY_COLORS[quality]
+	row.icon:SetTexture(d.recipe.icon or icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+	row.name:SetText(color and (color.hex .. d.name .. "|r") or d.name)
+	AM.SetCharIcon(row.classIcon, d.char)
+	row.char:SetText(AM.ColoredName(d.char))
+	row.profIcon:SetTexture(d.prof.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+	row.prof:SetText(string.format("%s %d", d.prof.name or "?", d.prof.rank or 0))
+end
+
+---------------------------------------------------------------------------
+-- Tab
+---------------------------------------------------------------------------
 local function Create(panel)
+	local box = AM.CreatePanelSearchBox(panel, function(text)
+		text = text:lower():match("^%s*(.-)%s*$")
+		if text == search then return end
+		search = text
+		AM:RefreshUI("professions")
+	end)
+	if box.Instructions then box.Instructions:SetText("Search craftable items") end
+	panel.info = AM.CreateText(panel, "GameFontNormal", "LEFT")
+	panel.info:SetPoint("TOPLEFT", 4, -6)
+	panel.info:SetPoint("RIGHT", box, "LEFT", -12, 0)
+
 	panel.table = AM.CreateTable(panel, {
 		id = "professions",
 		xOffset = ICON_W,
@@ -210,21 +314,58 @@ local function Create(panel)
 		initRow = InitRow,
 		fillRow = FillRow,
 	})
-	panel.table.header:SetPoint("TOPLEFT", 0, 0)
-	panel.table.header:SetPoint("TOPRIGHT", -20, 0)
-	panel.table.list:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -20, 16)
+	panel.table.header:SetPoint("TOPLEFT", 0, -SEARCH_H)
+	panel.table.header:SetPoint("TOPRIGHT", -20, -SEARCH_H)
+	panel.table.list:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -20, 18)
 
-	local hint = AM.CreateText(panel, "GameFontDisableSmall", "LEFT")
-	hint:SetPoint("BOTTOMLEFT", 2, 0)
-	hint:SetText("Click a crafting profession to open its window.  |cffff8040*|r = recipes not recorded yet.  Click a column title to sort, drag its edge to resize.")
+	panel.results = AM.CreateScrollList(panel, RESULT_H, InitResult, FillResult)
+	panel.results:SetPoint("TOPLEFT", 0, -SEARCH_H)
+	panel.results:SetPoint("BOTTOMRIGHT", -20, 18)
+
+	panel.empty = AM.CreateText(panel, "GameFontDisable", "CENTER", 500)
+	panel.empty:SetWordWrap(true)
+	panel.empty:SetPoint("CENTER")
+	panel.empty:SetText("No character can craft this.\nRecipes are recorded when each character opens its profession window (|cffff8040*|r in the table = not recorded yet).")
+
+	panel.hint = AM.CreateText(panel, "GameFontDisable", "LEFT")
+	panel.hint:SetPoint("BOTTOMLEFT", 2, 0)
 end
 
 local function Refresh(panel)
+	local searching = search ~= ""
+	panel.table.header:SetShown(not searching)
+	panel.table.list:SetShown(not searching)
+	panel.results:SetShown(searching)
+
+	if searching then
+		local results = FindRecipes(search)
+		panel.results:SetList(results)
+		panel.info:SetText(#results == 1 and "1 result" or #results .. " results")
+		panel.empty:SetShown(#results == 0)
+		panel.hint:SetText("Click a result to open the recipe in that character's profession window. Shift-click links it in chat.")
+		return
+	end
+
+	panel.info:SetText("")
+	panel.empty:Hide()
+	panel.hint:SetText("Click a crafting profession to open its window.  |cffff8040*|r = recipes not recorded yet.  Click a column title to sort, drag its edge to resize.")
+	-- Icons only, or with the name under them (option)
+	local names = AltMasterDB.settings.professionNames and true or false
+	panel.table:SetIconTitles(names, names and 42 or 28)
+	wipe(owned)
 	local entries = {}
 	for _, c in ipairs(AM:IterateChars()) do
-		table.insert(entries, { char = c, slots = Slots(c) })
+		table.insert(entries, { char = c })
+		for _, def in ipairs(PROFESSIONS) do
+			local p = FindProf(c, def.id)
+			if p then
+				owned[def.id] = true
+				if p.icon then panel.table:SetColumnIcon(def.key, p.icon) end -- the game's own icon
+			end
+		end
 	end
 	panel.table:SetData(entries)
 end
 
-AM:RegisterPanel({ key = "professions", label = "Professions", create = Create, refresh = Refresh })
+AM:RegisterPanel({ key = "professions", label = "Professions", icon = "Interface\\Icons\\Trade_BlackSmithing",
+	create = Create, refresh = Refresh })

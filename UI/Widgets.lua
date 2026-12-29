@@ -17,6 +17,41 @@ function AM.SetAtlasOr(texture, atlas, useAtlasSize, fallback)
 	return false
 end
 
+-- Draws an atlas over a region in pieces, so its ends (capX) and corners (capX, capY) keep their
+-- shape at any size; without capY only the width is split. Returns the textures; none when the
+-- client does not have the atlas.
+function AM.DrawSliced(parent, layer, region, atlas, capX, capY)
+	local info = C_Texture.GetAtlasInfo(atlas)
+	local file = info and (info.file or info.filename)
+	if not file then return {} end
+	capY = capY or 0
+	local l, r, t, b = info.leftTexCoord, info.rightTexCoord, info.topTexCoord, info.bottomTexCoord
+	local u, v = (r - l) * capX / info.width, (b - t) * capY / info.height
+	-- Each piece: from / to edge of the region, offset from that edge, texture coordinates
+	local columns = {
+		{ "LEFT", 0, "LEFT", capX, l, l + u },
+		{ "LEFT", capX, "RIGHT", -capX, l + u, r - u },
+		{ "RIGHT", -capX, "RIGHT", 0, r - u, r },
+	}
+	local rows = capY == 0 and { { "TOP", 0, "BOTTOM", 0, t, b } } or {
+		{ "TOP", 0, "TOP", -capY, t, t + v },
+		{ "TOP", -capY, "BOTTOM", capY, t + v, b - v },
+		{ "BOTTOM", capY, "BOTTOM", 0, b - v, b },
+	}
+	local pieces = {}
+	for _, y in ipairs(rows) do
+		for _, x in ipairs(columns) do
+			local texture = parent:CreateTexture(nil, layer)
+			texture:SetTexture(file)
+			texture:SetTexCoord(x[5], x[6], y[5], y[6])
+			texture:SetPoint("TOPLEFT", region, y[1] .. x[1], x[2], y[2])
+			texture:SetPoint("BOTTOMRIGHT", region, y[3] .. x[3], x[4], y[4])
+			table.insert(pieces, texture)
+		end
+	end
+	return pieces
+end
+
 -- Name of a font object, or of the fallback when the client does not have it
 function AM.FontOr(name, fallback)
 	return _G[name] and name or fallback
@@ -63,7 +98,16 @@ function AM.CreateWindow(name, width, height, title, icon)
 	if icon then f:SetPortraitToAsset(icon) end
 	f.Inset:ClearAllPoints()
 	f.Inset:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -60)
-	f.Inset:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -6, 26)
+	f.Inset:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -6, 4)
+	-- Background and inner frame of the game's profession window, instead of the inset's marble
+	local background = f:CreateTexture(nil, "BACKGROUND", nil, -4)
+	background:SetAllPoints(f.Inset)
+	if AM.SetAtlasOr(background, "Professions-background-summarylist") then
+		f.Inset.Bg:Hide()
+		if #AM.DrawSliced(f, "BORDER", f.Inset, "common-insideframe", 32, 32) > 0 then f.Inset.NineSlice:Hide() end
+	else
+		background:Hide()
+	end
 	AM.SetClosesOnEscape(name, true)
 	return f
 end
@@ -173,7 +217,7 @@ end
 -- Plain text
 ---------------------------------------------------------------------------
 function AM.CreateText(parent, template, justify, width)
-	local fs = parent:CreateFontString(nil, "OVERLAY", template or "GameFontHighlightSmall")
+	local fs = parent:CreateFontString(nil, "OVERLAY", template or "GameFontHighlight")
 	fs:SetJustifyH(justify or "LEFT")
 	if width then fs:SetWidth(width) end
 	fs:SetWordWrap(false)
@@ -193,7 +237,8 @@ end
 --       descFirst = true,             -- first click sorts high to low
 --       create = function(row) return region end,     -- custom cell (default: text)
 --       layout = function(region, width) end,         -- custom cell width handling
---       shown = function() return bool end },         -- column hidden while it returns false
+--       shown = function() return bool end,           -- column hidden while it returns false
+--       icon = texture },        -- shown above the title (t:SetIconTitles sets the height; t:SetColumnIcon changes it)
 --   },
 --   defaultSort = { key =, desc = },
 --   tieBreak = function(a, b) end,   -- order of entries with equal values
@@ -316,14 +361,24 @@ function AM.CreateTable(parent, def)
 		b.col = col
 		b:SetHeight(20)
 		b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-		b.text = AM.CreateText(b, "GameFontNormalSmall", col.justify or "LEFT")
-		b.text:SetPoint("LEFT", 3, 0)
-		b.text:SetPoint("RIGHT", -14, 0)
+		b.text = AM.CreateText(b, "GameFontNormal", col.justify or "LEFT")
+		-- In a tall header the titles are at the bottom, under the icons
+		b.text:SetPoint("BOTTOMLEFT", col.icon and 1 or 3, 5)
+		b.text:SetPoint("BOTTOMRIGHT", col.icon and -1 or -14, 5)
 		b.text:SetText(col.label)
 		b.arrow = b:CreateTexture(nil, "OVERLAY")
 		b.arrow:SetTexture(SORT_ARROW)
 		b.arrow:SetSize(9, 8)
-		b.arrow:SetPoint("RIGHT", -5, 0)
+		if col.icon then
+			b.icon = b:CreateTexture(nil, "ARTWORK")
+			b.icon:SetSize(22, 22)
+			b.icon:SetPoint("TOP", 0, -1)
+			b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+			b.icon:SetTexture(col.icon)
+			b.arrow:SetPoint("LEFT", b.icon, "RIGHT", 2, 0)
+		else
+			b.arrow:SetPoint("BOTTOMRIGHT", -5, 6)
+		end
 		b.arrow:Hide()
 		local hl = b:CreateTexture(nil, "HIGHLIGHT")
 		hl:SetAllPoints()
@@ -414,7 +469,7 @@ function AM.CreateTable(parent, def)
 		row.cells = {}
 		for _, col in ipairs(cols) do
 			local region = col.create and col.create(row)
-				or AM.CreateText(row, col.font or "GameFontHighlightSmall", col.justify or "LEFT")
+				or AM.CreateText(row, col.font or "GameFontHighlight", col.justify or "LEFT")
 			row.cells[col.key] = region
 		end
 		if def.initRow then def.initRow(row) end
@@ -423,6 +478,20 @@ function AM.CreateTable(parent, def)
 		def.fillRow(row, entry)
 	end)
 	t.list:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -2)
+
+	-- Shows or hides the titles of the columns with an icon; the header takes the given height
+	function t:SetIconTitles(shown, height)
+		header:SetHeight(height)
+		for _, col in ipairs(cols) do
+			local b = header.buttons[col.key]
+			b:SetHeight(height)
+			if col.icon then b.text:SetShown(shown) end
+		end
+	end
+
+	function t:SetColumnIcon(key, texture)
+		header.buttons[key].icon:SetTexture(texture)
+	end
 
 	-- Positions header buttons and visible rows from the current widths
 	function t:Relayout()
@@ -525,7 +594,7 @@ function AM.CreateXPBar(parent, width, height)
 	bar.border:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
 	bar.border:SetBackdropBorderColor(0, 0, 0, 0.8)
 
-	bar.text = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	bar.text = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	bar.text:SetPoint("CENTER")
 
 	function bar:SetXP(cur, max, rested)
@@ -638,9 +707,9 @@ function AM.CreateItemButton(parent, size, framed)
 						.. " |cff808080(seen " .. AM.FormatAgo(item.ahSeen) .. ")|r", 1, 0.82, 0)
 				end
 			end
-			if item.buyout and item.buyout > 0 then GameTooltip:AddDoubleLine("Buyout", AM.FormatGold(item.buyout), 1, 0.82, 0, 1, 1, 1) end
+			if item.buyout and item.buyout > 0 then GameTooltip:AddDoubleLine("Buyout", AM.FormatGoldCompact(item.buyout), 1, 0.82, 0, 1, 1, 1) end
 			if item.bid and item.bid > 0 then
-				GameTooltip:AddDoubleLine(item.bidder and ("Bid (" .. item.bidder .. ")") or "Bid", AM.FormatGold(item.bid), 1, 0.82, 0, 1, 1, 1)
+				GameTooltip:AddDoubleLine(item.bidder and ("Bid (" .. item.bidder .. ")") or "Bid", AM.FormatGoldCompact(item.bid), 1, 0.82, 0, 1, 1, 1)
 			end
 		elseif item.exp then -- item waiting in the mailbox
 			local left = item.exp - time()
@@ -648,7 +717,7 @@ function AM.CreateItemButton(parent, size, framed)
 			if item.sender then GameTooltip:AddLine("Mail from " .. item.sender, 1, 0.82, 0) end
 			GameTooltip:AddLine(left > 0 and ("Expires in " .. AM.FormatDuration(left)) or "Expired",
 				left < 3 * 86400 and 1 or 0.8, left < 3 * 86400 and 0.2 or 0.8, left < 3 * 86400 and 0.2 or 0.8)
-			if item.cod then GameTooltip:AddLine("COD: " .. AM.FormatGold(item.cod), 1, 0.5, 0.25) end
+			if item.cod then GameTooltip:AddLine("COD: " .. AM.FormatGoldCompact(item.cod), 1, 0.5, 0.25) end
 		end
 		GameTooltip:Show()
 	end)
@@ -677,12 +746,77 @@ function AM.CreateSearchBox(parent, width, onChanged)
 	return box
 end
 
+-- Search box of a tab: always in the panel's top right corner, with the same size in every tab.
+-- It grows with the window; at the smallest size it leaves room for the Inventory tab's buttons.
+local SEARCH_MIN, SEARCH_MAX = 150, 260
+
+function AM.CreatePanelSearchBox(panel, onChanged)
+	local box = AM.CreateSearchBox(panel, SEARCH_MIN, onChanged)
+	box:SetPoint("TOPRIGHT", -6, -1)
+	local function Resize()
+		local extra = (panel:GetWidth() or 0) - 932 -- the panel's width in the smallest window
+		box:SetWidth(math.max(SEARCH_MIN, math.min(SEARCH_MAX, SEARCH_MIN + extra * 0.25)))
+	end
+	panel:HookScript("OnSizeChanged", Resize)
+	Resize()
+	return box
+end
+
 function AM.CreateButton(parent, text, width, onClick)
 	local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
 	b:SetSize(width, 22)
 	b:SetText(text)
 	b:SetScript("OnClick", onClick)
 	return b
+end
+
+-- The game's red button, for filters and view switches. button:SetSelected(true) marks the current
+-- choice: greyed with white text, and it cannot be clicked.
+function AM.CreateFilterButton(parent, text, width, onClick)
+	local b = AM.CreateButton(parent, text, width, onClick)
+	b:SetHeight(24)
+	b:SetDisabledFontObject("GameFontHighlight")
+	function b:SetSelected(selected) self:SetEnabled(not selected) end
+	return b
+end
+
+-- Check box of the game's newer windows. size: the visible box
+function AM.CreateCheckBox(parent, size)
+	local box = C_Texture.GetAtlasInfo("checkbox-minimal")
+	if not box then
+		local check = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
+		check:SetSize(size, size)
+		return check
+	end
+	local check = CreateFrame("CheckButton", nil, parent)
+	check:SetSize(size, size)
+	-- Every piece keeps its size relative to the box
+	local function Piece(atlas)
+		local info = C_Texture.GetAtlasInfo(atlas) or box
+		local texture = check:CreateTexture(nil, "ARTWORK")
+		texture:SetAtlas(atlas)
+		return texture, function()
+			texture:ClearAllPoints()
+			texture:SetPoint("CENTER")
+			texture:SetSize(size * info.width / box.width, size * info.height / box.width)
+		end
+	end
+	for _, piece in ipairs({
+		{ "SetNormalTexture", "checkbox-minimal" },
+		{ "SetPushedTexture", "checkbox-minimal" },
+		{ "SetHighlightTexture", "checkbox-minimal" },
+		{ "SetCheckedTexture", "checkmark-minimal" },
+		{ "SetDisabledCheckedTexture", "checkmark-minimal-disabled" },
+	}) do
+		local texture, place = Piece(piece[2])
+		check[piece[1]](check, texture)
+		place() -- the button stretches the texture over itself when it takes it
+		if piece[1] == "SetHighlightTexture" then
+			texture:SetBlendMode("ADD")
+			texture:SetAlpha(0.4)
+		end
+	end
+	return check
 end
 
 ---------------------------------------------------------------------------
@@ -814,13 +948,13 @@ end
 -- Character name cell: the name, with the guild and rank underneath
 -- (Characters and Professions tabs, which use AM.CHAR_ROW_HEIGHT rows)
 ---------------------------------------------------------------------------
-AM.CHAR_ROW_HEIGHT = 32
+AM.CHAR_ROW_HEIGHT = 36
 
 function AM.CreateNameCell(row)
 	local f = CreateFrame("Frame", nil, row)
 	f:SetHeight(AM.CHAR_ROW_HEIGHT - 4)
-	f.name = AM.CreateText(f, "GameFontHighlightSmall", "LEFT")
-	f.guild = AM.CreateText(f, "GameFontDisableSmall", "LEFT")
+	f.name = AM.CreateText(f, "GameFontHighlight", "LEFT")
+	f.guild = AM.CreateText(f, "GameFontDisable", "LEFT")
 	f.guild:SetPoint("TOPLEFT", f.name, "BOTTOMLEFT", 0, -2)
 	f.guild:SetPoint("RIGHT", f, "RIGHT")
 	return f
@@ -863,6 +997,31 @@ function AM.CreateSideTab(parent, icon, label, onClick)
 	return tab
 end
 
+-- Mirrors a side tab, drawn for a right edge, so it fits a left edge (or puts it back). The icon
+-- itself is not mirrored: it only moves, with its mask, to the middle of the mirrored art.
+function AM.SetSideTabMirrored(tab, mirrored)
+	mirrored = mirrored and true or false
+	if (tab.amMirrored or false) == mirrored then return end
+	tab.amMirrored = mirrored
+	for _, key in ipairs({ "Background", "SelectedTexture", "TabGlow", "HighlightTexture" }) do
+		local texture = tab[key]
+		if texture then
+			-- Corners: upper left, lower left, upper right, lower right
+			local ulx, uly, llx, lly, urx, ury, lrx, lry = texture:GetTexCoord()
+			texture:SetTexCoord(urx, ury, lrx, lry, ulx, uly, llx, lly)
+		end
+	end
+	local offsets = tab.amIconOffsets or tab.GetIconAnchorOffsetsForTabArt
+	tab.amIconOffsets = offsets
+	local x, y = offsets(tab)
+	tab.GetIconAnchorOffsetsForTabArt = mirrored and function() return -x, y end or offsets
+	tab:InitializeIconAnchoring()
+	if tab.Mask then
+		tab.Mask:ClearAllPoints()
+		tab.Mask:SetPoint("CENTER", mirrored and -2 * x or 0, 0)
+	end
+end
+
 ---------------------------------------------------------------------------
 -- Items per row of the Inventory and Guild Bank grids: as many as fit in the width, but
 -- no more than the tab's "Item columns" option, AltMasterDB.settings[settingKey] (0 = no limit)
@@ -875,6 +1034,186 @@ function AM.ItemsPerRow(width, itemSize, gap, settingKey)
 end
 
 -- Item grid helpers (Inventory and Guild Bank tabs). Items are { link=, id=, icon=, q=, n= }.
+
+-- Collapsible sections (Inventory and Guild Bank tabs). "Collapse all" / "Expand all" is saved per
+-- tab and applies to every section of it, whatever "Group by" shows; collapsedSections has, by key,
+-- the sections opened or closed one by one since then.
+local function SectionTab(key)
+	return key:find("^guild") and "guild" or "inventory"
+end
+
+function AM.SectionCollapsed(key)
+	local settings = AltMasterDB.settings
+	local own = settings.collapsedSections[key]
+	if own ~= nil then return own end
+	return settings.collapsedAll[SectionTab(key)]
+end
+
+local function SetSectionCollapsed(key, collapsed)
+	AltMasterDB.settings.collapsedSections[key] = collapsed
+end
+
+local function SetAllCollapsed(tab, collapsed)
+	local settings = AltMasterDB.settings
+	settings.collapsedAll[tab] = collapsed
+	for key in pairs(settings.collapsedSections) do
+		if SectionTab(key) == tab then settings.collapsedSections[key] = nil end
+	end
+end
+
+-- The header art of the game's lists (Reputation, Skills, Currency...) over a region
+local function DrawHeaderArt(parent, layer, region)
+	local pieces = AM.DrawSliced(parent, layer, region, "common-button-list-collapseExpand", 12)
+	if #pieces == 0 then
+		local texture = parent:CreateTexture(nil, layer)
+		texture:SetAllPoints(region)
+		texture:SetColorTexture(1, 1, 1, 0.08)
+		pieces[1] = texture
+	end
+	return pieces
+end
+
+-- Section header of a grid row, drawn like the headers of the Character window's lists.
+-- row.headerBar is the area of the header, to anchor its texts to; row.fold, over it, opens and
+-- closes the section and has the +/- icon on the left.
+AM.SECTION_HEADER_H = 30
+function AM.CreateSectionHeader(row, onChange)
+	local bar = CreateFrame("Frame", nil, row)
+	bar:SetPoint("TOPLEFT", 0, -2)
+	bar:SetPoint("BOTTOMRIGHT", 0, 2)
+	row.headerBar = bar
+	row.headerArt = DrawHeaderArt(row, "BACKGROUND", bar)
+
+	local fold = CreateFrame("Button", nil, row)
+	fold:SetAllPoints(bar)
+	for _, texture in ipairs(DrawHeaderArt(fold, "HIGHLIGHT", bar)) do
+		texture:SetBlendMode("ADD")
+		texture:SetAlpha(0.3)
+	end
+	fold.icon = fold:CreateTexture(nil, "ARTWORK")
+	fold.icon:SetPoint("CENTER", fold, "LEFT", 16, -1)
+	fold:SetScript("OnClick", function(self)
+		SetSectionCollapsed(self.key, not AM.SectionCollapsed(self.key))
+		PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+		onChange()
+	end)
+	row.fold = fold
+end
+
+-- The game's + (closed) or - (open) of its lists
+function AM.SetFoldIcon(icon, collapsed)
+	-- In the atlas's own size: the minus is much wider than tall
+	AM.SetAtlasOr(icon, collapsed and "common-button-list-plus" or "common-button-list-minus", true, function(texture)
+		texture:SetTexture(collapsed and "Interface\\Buttons\\UI-PlusButton-Up" or "Interface\\Buttons\\UI-MinusButton-Up")
+		texture:SetSize(14, 14)
+	end)
+end
+
+-- isHeader: this row shows a section header now. key: its section, or nil when it cannot be closed.
+-- Returns where the header's texts start, from the left of row.headerBar.
+function AM.FillSectionHeader(row, isHeader, key)
+	for _, texture in ipairs(row.headerArt) do texture:SetShown(isHeader) end
+	local fold = row.fold
+	fold.key = key
+	fold:SetShown(isHeader and key ~= nil)
+	if not key then return 10 end
+	AM.SetFoldIcon(fold.icon, AM.SectionCollapsed(key))
+	return 30
+end
+
+-- "Group by" dropdown; the choice is saved in AltMasterDB.settings[settingKey].
+-- choices: { { value =, label = text or function }, ... }. dropdown:Sync(context) follows a change made
+-- in the options; context: anything the labels depend on, to update them when it changes.
+function AM.CreateGroupDropdown(parent, settingKey, choices, onChange)
+	local dropdown = CreateFrame("DropdownButton", nil, parent, "WowStyle1DropdownTemplate")
+	dropdown:SetWidth(150)
+	dropdown:SetSelectionTranslator(function(selection)
+		return "Group by: " .. (MenuUtil.GetElementText(selection) or "")
+	end)
+	dropdown:SetupMenu(function(_, root)
+		for _, choice in ipairs(choices) do
+			root:CreateRadio(type(choice.label) == "function" and choice.label() or choice.label,
+				function() return AltMasterDB.settings[settingKey] == choice.value end,
+				function()
+					AltMasterDB.settings[settingKey] = choice.value
+					dropdown.shownValue = choice.value
+					onChange()
+				end)
+		end
+	end)
+	dropdown.shownValue = AltMasterDB.settings[settingKey]
+	function dropdown:Sync(context)
+		local value = AltMasterDB.settings[settingKey]
+		if self.shownValue == value and self.shownContext == context then return end
+		self.shownValue, self.shownContext = value, context
+		self:GenerateMenu()
+	end
+	return dropdown
+end
+
+-- Item types for "Group by: Type", in the order shown, and the game's item classes in each one
+local ITEM_TYPES = {
+	{ key = "equipment", label = "Equipment", classes = { 2, 4, 19 } }, -- weapons, armor, profession tools
+	{ key = "consumable", label = "Consumables", classes = { 0, 8, 16 } }, -- also item enhancements, glyphs
+	{ key = "material", label = "Materials", classes = { 3, 5, 7 } }, -- gems, reagents, trade goods
+	{ key = "recipe", label = "Recipes", classes = { 9 } },
+	{ key = "quest", label = "Quest items", classes = { 12 } },
+	{ key = "container", label = "Bags and ammunition", classes = { 1, 6, 11 } },
+	{ key = "other", label = "Other", classes = {} },
+	{ key = "junk", label = "Junk", classes = {} }, -- poor quality, whatever its class
+}
+local TYPE_OF_CLASS = {}
+for _, def in ipairs(ITEM_TYPES) do
+	for _, class in ipairs(def.classes) do TYPE_OF_CLASS[class] = def.key end
+end
+
+local function ItemType(item)
+	if item.q == 0 then return "junk" end
+	local info = item.id or item.link
+	-- Known by the game without asking the server, so it works for any recorded item
+	local classID = info and select(6, C_Item.GetItemInfoInstant(info))
+	return TYPE_OF_CLASS[classID or -1] or "other"
+end
+
+-- { { key =, label =, items = { ... } }, ... }: the types found in the list, keeping its order
+function AM.GroupByType(items)
+	local byKey, out = {}, {}
+	for _, it in ipairs(items) do
+		local key = ItemType(it)
+		byKey[key] = byKey[key] or {}
+		table.insert(byKey[key], it)
+	end
+	for _, def in ipairs(ITEM_TYPES) do
+		if byKey[def.key] then table.insert(out, { key = def.key, label = def.label, items = byKey[def.key] }) end
+	end
+	return out
+end
+
+-- "Collapse all" button; it reads "Expand all" while every section is closed.
+-- button:SetSections(rows) takes the grid's rows and hides the button when none can be closed.
+-- info: the text on its right, which takes its place while it is hidden.
+function AM.CreateCollapseAllButton(parent, info, onChange)
+	local button
+	button = AM.CreateButton(parent, "Collapse all", 90, function()
+		if button.keys[1] then SetAllCollapsed(SectionTab(button.keys[1]), not button.allCollapsed) end
+		onChange()
+	end)
+	button.keys = {}
+	function button:SetSections(rows)
+		self.keys, self.allCollapsed = {}, true
+		for _, row in ipairs(rows) do
+			if row.fold then
+				table.insert(self.keys, row.fold)
+				if not AM.SectionCollapsed(row.fold) then self.allCollapsed = false end
+			end
+		end
+		self:SetShown(#self.keys > 0)
+		info:SetPoint("LEFT", self, #self.keys > 0 and "RIGHT" or "LEFT", #self.keys > 0 and 8 or 2, 0)
+		self:SetText(self.allCollapsed and "Expand all" or "Collapse all")
+	end
+	button:Hide()
+	return button
+end
 
 -- Total count of a list of stacks
 function AM.CountItems(items)
@@ -912,10 +1251,10 @@ function AM.TotalText(count, stacks, suffix)
 end
 
 ---------------------------------------------------------------------------
--- Character list order (Inventory and Guild Bank tabs)
+-- Character list order (Inventory tab; by level in the Guild Bank tab)
 ---------------------------------------------------------------------------
 local CHAR_SORTS = {
-	name = { label = "Sort by name", less = function(a, b) return false end },
+	name = { label = "Sort by name", less = function() end },
 	level = { label = "Sort by level", less = function(a, b)
 		if (a.level or 0) ~= (b.level or 0) then return (a.level or 0) > (b.level or 0) end
 	end },

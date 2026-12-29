@@ -732,7 +732,8 @@ local function CreateProfessionWindow()
 	return f
 end
 
-function AM:ShowProfessionWindow(char, prof)
+-- recipeID (optional): the recipe to select and scroll to
+function AM:ShowProfessionWindow(char, prof, recipeID)
 	if not frame then CreateProfessionWindow() end
 	if frame.char ~= char or frame.prof ~= prof then
 		state.selected = nil
@@ -744,7 +745,21 @@ function AM:ShowProfessionWindow(char, prof)
 	if prof.icon then frame:SetPortraitToAsset(prof.icon) end
 	frame:Show()
 	frame:Raise()
+	if recipeID then
+		-- Nothing may hide the recipe: no search, filters or closed categories
+		state.selected = recipeID
+		state.search, state.skillUp, state.makeable = "", false, false
+		frame.list.SearchBox:SetText("")
+		wipe(state.hiddenSlots)
+		wipe(state.collapsed)
+	end
 	self:ProfessionWindowRefresh()
+	if recipeID then
+		frame.list.ScrollBox:ScrollToElementDataByPredicate(function(node)
+			local data = node:GetData()
+			return data.recipe ~= nil and data.recipe.id == recipeID
+		end, ScrollBoxConstants.AlignCenter)
+	end
 end
 
 function AM:ProfessionWindowRefresh()

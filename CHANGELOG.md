@@ -1,5 +1,35 @@
 # Changelog
 
+## 2.0.0 - 2026-12-29
+
+The whole interface was redone. Your recorded characters and settings are kept.
+
+- The tabs at the bottom of the window are now on its right side, with an icon each: Characters, Professions, Inventory, Guild Bank, Gold, Settings and About. Hover one to see its name. The new option **Tab position** puts them on the right (default), on the left, or at the bottom with their names only, as before.
+- The tabs stay on screen when the window is moved to the edge.
+- **Professions tab**: one column per profession, with its icon and the skill of each character: crafting first, then gathering, then secondary. The names of the professions can be shown under the icons (option **Show profession names in the columns**, off by default).
+- **Professions tab**: a search box for the items your characters can craft. Each result shows the item and who crafts it; click it to open that character's profession window on the recipe.
+- Removed **Shift-click** to link a profession in chat: the game only opens these links while the character is online, so they did not work for your other characters.
+- Fixed equipped items shown as `[]`, without their name, in the Inventory tab with **All alts**. Items already recorded this way are repaired.
+- **Guild Bank tab**: the list on the left shows each guild once, with its tabard, its gold and when its bank was last seen, instead of one row per character. The **+** under a guild shows your characters in it. Log in with a character of each guild to record its tabard.
+- **Inventory and Guild Bank tabs**: click a section header to close or open the section, or close and open all of them with the **Collapse all** button. AltMaster remembers the closed ones. Empty sections, and those not recorded yet, take a single line at the end. The section headers look like those of the Character window.
+- New look, closer to the WoW Forever windows: the background and inner frame of the profession window, and simpler check boxes.
+- **Inventory and Guild Bank tabs**: a **Group by** menu replaces the Sections checkbox. Items can now also be grouped by type: equipment, consumables, materials, recipes, quest items...
+- **Inventory tab**: the **By bag** and **By letter** switches are now called **Separate bags** and **Separate letters**.
+- **Inventory tab**: a **Filter** menu replaces the All, Bags, Bank, Mail, Auctions and Equipped buttons. Check any combination of them, or use **Only Bags**, **Only Bank**... for a single one.
+- **Inventory tab**: items can be shown as icons or as a list, with the new **List** checkbox or in the options. One character and **All alts** each have their own choice. As icons, **All alts** shows each item once, with the total of every character; hover it to see how many each one has.
+- Gold amounts look the same everywhere, without leading zeros: "7s 62c" instead of "0g 07s 62c".
+- **Gold tab**: the chart shows the last 30 days, 12 weeks or 12 months instead of always 14 periods. The numbers can be changed in the options: 7 to 90 days, 4 to 52 weeks, 3 to 60 months.
+- New option **Character icon**: show the class (default), the race or the spec (the talent tree with the most points) of the characters in the Characters, Professions, Inventory and Gold tabs. The icons are a little larger.
+- **Guild Bank tab**: laid out like the Inventory tab. A **Filter** menu replaces the bank tab icons, so several tabs can be shown together, and the new **List** checkbox shows one item per line.
+- **Guild Bank tab**: the new **All guilds** checkbox shows and searches the items of every guild bank at once, with which guild has each one.
+- **Settings split into pages**: AltMaster, Appearance, Characters, Professions, Inventory, Guild Bank, Gold, Tooltips and Shortcuts. In the game's Options window they are under AltMaster; in the Settings tab they are listed on the left, and the columns of the Characters tab are chosen in one menu. Your settings are kept.
+- New options to hide the icons of the Talents and Legacy columns (Characters tab).
+- New option **Gold precision**: show gold, silver and copper, only gold and silver, or only gold. Each tab has its own, and so does the total at the top of the window. Tooltips always show every coin.
+- The texts of every tab now use the same font size as the menus and buttons; some used a smaller one. The smallest size of the window is a little larger (960 x 420).
+- The search box is in the same place in every tab that has one: the top right corner.
+- Fixed the sliders of the Settings tab, which jumped back while being moved and could keep an earlier value.
+- Fixed the character list of the Inventory tab: **Sort by name** did not put the names in alphabetical order.
+
 ## 1.2.0 - 2026-12-28
 
 - **Gold tab** (new): how much gold each character earned and spent per day, week or month, where it came from and went to (loot, quests, merchants, repairs, auction house, training, respecs, flights, mail, trades, guild bank), and a chart of the last periods. Gold moved between your own characters counts too, and has its own column; it can be left out in the options (**Count transfers between your characters**). The history starts with this version.

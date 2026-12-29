@@ -96,20 +96,34 @@ local DEFAULTS = {
 		scales = { main = 1, profession = 1, character = 1, talents = 1, legacy = 1 },
 		floatButton = { show = false, size = 40, locked = false }, -- floating button to open AltMaster (Integrations/Shortcuts.lua)
 		startTab = "characters",    -- tab shown when AltMaster is opened ("last": the last one used)
+		tabPosition = "right",       -- main window: tabs on the "right", "left" (icons) or "bottom" (text)
+		talentIcon = true,           -- Characters tab: tree icon in the Talents column
+		legacyIcon = true,           -- Characters tab: shield icon in the Legacy column
+		charIcon = "class",          -- icon of the characters in the tabs: "class", "race" or "spec"
 		lockWindow = false,          -- main window: locked where the player left it (no moving, no resizing)
 		tooltipOwners = true,        -- item tooltips: count on each alt
+		professionNames = false,     -- Professions tab: names under the icons of the columns
 		tooltipRecipes = true,       -- recipe tooltips: status on each alt
-		inventorySections = true,    -- Inventory tab: one section per location
+		inventoryGroup = "location", -- Inventory tab: sections by "location", by "type", or "none"
+		inventoryView = "icons",     -- Inventory tab, one character: "icons" or "list"
+		inventoryViewAll = "list",   -- the same, with All alts
 		itemColumns = 0,             -- Inventory tab: most items per row (0 = as many as fit)
 		guildItemColumns = 0,        -- Guild Bank tab: most items per row (0 = as many as fit)
 		tooltipGuild = true,         -- item tooltips: count in each guild bank
 		mailAltList = true,          -- mailbox: arrow in the "To:" box that lists your characters
 		inventoryCharSort = "name",  -- Inventory tab: character list order (name, level, free)
 		goldPeriod = "day",          -- Gold tab: day, week or month
+		goldBars = { day = 30, week = 12, month = 12 }, -- Gold tab: periods in the chart
+		-- Smallest coin shown in each place: "copper", "silver" or "gold" (AM.FormatGoldAt)
+		goldPrecision = { characters = "copper", inventory = "copper", guild = "copper", gold = "copper", total = "copper" },
 		goldTransfers = true,        -- Gold tab: gold moved between the player's characters counts as earned and spent
-		guildCharSort = "name",      -- Guild Bank tab: character list order (name, level)
 		inventorySplit = { bags = false, bank = false, mail = false }, -- sections split per bag/letter
-		guildSections = true,        -- Guild tab: one section per guild bank tab
+		collapsedAll = { inventory = false, guild = false }, -- the last "Collapse all" (true) or "Expand all" of each tab
+		guildCharsOpen = {},         -- Guild tab: [guild key] = true while its characters are shown in the list
+		collapsedSections = {},      -- [section key] = closed (true) or open (false) by itself since then
+		guildView = "icons",         -- Guild tab: "icons" or "list"
+		guildViewAll = "list",       -- the same, with All guilds
+		guildGroup = "tab",          -- Guild tab: sections by bank "tab", by "type", or "none"
 		nativeOtherReagents = true,  -- "Reagents from All Characters" in the game's profession window
 		nativeTwoColumns = true,     -- the game's own reagents two per row, like that list
 		reagentsIncludeMail = true,  -- count mail in that list
@@ -213,6 +227,12 @@ AM:On("ADDON_LOADED", function(_, name)
 	if settings and settings.itemColumns and not settings.guildItemColumns then
 		settings.guildItemColumns = settings.itemColumns
 	end
+	-- "Sections" check boxes (before 2.0.0): unchecked becomes "Group by: None"
+	if settings then
+		if settings.inventorySections == false then settings.inventoryGroup = "none" end
+		if settings.guildSections == false then settings.guildGroup = "none" end
+		settings.inventorySections, settings.guildSections = nil, nil
+	end
 	ApplyDefaults(AltMasterDB, DEFAULTS)
 	-- Scales are chosen from a list in steps of 5% (70% to 150%): round anything else
 	local scales = AltMasterDB.settings.scales
@@ -251,27 +271,30 @@ function AM.FormatAgo(timestamp)
 	return AM.FormatDuration(diff) .. " ago"
 end
 
--- Always shows gold, silver and copper: "1,234g 05s 09c" (with coin icons)
+-- Coin icons
 local GOLD = "|TInterface\\MoneyFrame\\UI-GoldIcon:12:12:2:0|t"
 local SILVER = "|TInterface\\MoneyFrame\\UI-SilverIcon:12:12:2:0|t"
 local COPPER = "|TInterface\\MoneyFrame\\UI-CopperIcon:12:12:2:0|t"
-function AM.FormatGold(copper)
-	copper = math.floor(copper or 0)
-	local g = math.floor(copper / 10000)
-	local s = math.floor((copper % 10000) / 100)
-	local c = copper % 100
-	return string.format("%s%s %02d%s %02d%s", AM.FormatNumber(g), GOLD, s, SILVER, c, COPPER)
-end
-
--- Characters tab: starts at the highest coin that is not zero: "2g 0s 11c", "3s 0c", "11c"
-function AM.FormatGoldCompact(copper)
+-- Starts at the highest coin that is not zero: "2g 0s 11c", "3s 0c", "11c".
+-- precision (optional): the smallest coin shown, "gold", "silver" or "copper". The other coins are
+-- left out, not rounded; an amount with nothing left shows its highest coin ("62c", never "0g").
+function AM.FormatGoldCompact(copper, precision)
 	copper = math.floor(copper or 0)
 	local parts = {}
 	local g, s, c = math.floor(copper / 10000), math.floor((copper % 10000) / 100), copper % 100
+	if precision == "gold" and (g > 0 or copper == 0) then return AM.FormatNumber(g) .. GOLD end
+	if (precision == "gold" or precision == "silver") and (g > 0 or s > 0 or copper == 0) then
+		return (g > 0 and (AM.FormatNumber(g) .. GOLD .. " ") or "") .. s .. SILVER
+	end
 	if g > 0 then table.insert(parts, AM.FormatNumber(g) .. GOLD) end
 	if g > 0 or s > 0 then table.insert(parts, s .. SILVER) end
 	table.insert(parts, c .. COPPER)
 	return table.concat(parts, " ")
+end
+
+-- With the "Gold precision" option of a place: "characters", "inventory", "guild", "gold" or "total"
+function AM.FormatGoldAt(place, copper)
+	return AM.FormatGoldCompact(copper, AltMasterDB.settings.goldPrecision[place])
 end
 
 -- Only the coins that are not zero: "5g", "1g 50s" (with coin icons)
@@ -329,6 +352,25 @@ function AM.SetClassIcon(texture, classFile)
 	end
 end
 
+-- Icon of a character in the lists of the main window: its class, race or spec (option)
+AM.CHAR_ICON_SIZE = 22
+function AM.SetCharIcon(texture, c)
+	local kind = AltMasterDB.settings.charIcon
+	if kind == "race" then
+		AM.SetCharacterFace(texture, c) -- Integrations/WorldMap.lua; the class when there is no race icon
+		return
+	end
+	if kind == "spec" then
+		local _, tree = AM.TalentSummary(c) -- the talent tree with the most points (Windows/TalentWindow.lua)
+		if tree and tree.icon then
+			texture:SetTexture(tree.icon)
+			texture:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+			return
+		end
+	end
+	AM.SetClassIcon(texture, c.class)
+end
+
 -- Mail expiration warning: red under 3 days, yellow up to 14 days, green after that
 local MAIL_RED, MAIL_YELLOW = 3 * 86400, 14 * 86400
 local MAIL_DOTS = {
@@ -356,8 +398,9 @@ function AM.MailExpiryDot(c, size)
 	return string.format("|T%s:%d:%d|t", MAIL_DOTS[level], size or 14, size or 14), level
 end
 
+-- nil for a link without a name ("[]"), which the game gives while the item is not loaded
 function AM.ItemNameFromLink(link)
-	return link and link:match("%[(.-)%]")
+	return link and link:match("%[(.+)%]")
 end
 
 -- Item name/link/quality/icon by ID. Items not in the client cache yet are requested,

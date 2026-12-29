@@ -3,21 +3,25 @@
 -- and went to, and a chart of the last periods, for the selected character or all of them.
 local _, AM = ...
 
-local ICON_W = 24
-local DETAIL_W = 290
+local ICON_W = 29
+local DETAIL_W = 330
 local KINDS = { { key = "day", label = "Day" }, { key = "week", label = "Week" }, { key = "month", label = "Month" } }
-local BARS = 14
-local LINE_H = 14
+local LINE_H = 16
 local GREY = "|cff808080"
 
 local state = { offset = 0, selected = nil } -- selected: guid, or nil for all characters
 
 local function Kind() return AltMasterDB.settings.goldPeriod or "day" end
 
+-- Periods in the chart (option, one per kind of period)
+local function BarCount() return math.floor(AltMasterDB.settings.goldBars[Kind()] + 0.5) end
+
 -- Large amounts leave out the small coins, so they fit: 100g and up without copper, 10,000g and
 -- up without silver (the tooltips show every coin)
 local function Money(copper)
 	copper = math.abs(copper)
+	local precision = AltMasterDB.settings.goldPrecision.gold
+	if precision ~= "copper" then return AM.FormatGoldCompact(copper, copper >= 1e8 and "gold" or precision) end
 	local step = copper >= 1e8 and 10000 or copper >= 1e6 and 100 or 1
 	copper = math.floor(copper / step) * step
 	return step > 1 and AM.FormatGoldShort(copper) or AM.FormatGoldCompact(copper)
@@ -64,7 +68,7 @@ end
 
 local function InitRow(row)
 	row.classIcon = row:CreateTexture(nil, "ARTWORK")
-	row.classIcon:SetSize(18, 18)
+	row.classIcon:SetSize(AM.CHAR_ICON_SIZE, AM.CHAR_ICON_SIZE)
 	row.classIcon:SetPoint("LEFT", 3, 0)
 	row:SetScript("OnEnter", function(self)
 		local e = self.entry
@@ -95,13 +99,13 @@ end
 
 local function FillRow(row, e)
 	row.entry = e
-	AM.SetClassIcon(row.classIcon, e.char.class)
+	AM.SetCharIcon(row.classIcon, e.char)
 	AM.FillNameCell(row.cells.name, e.char)
 	row.cells.earned:SetText(Plain(e.totals.earned, "|cff20ff20"))
 	row.cells.spent:SetText(Plain(e.totals.spent, "|cffff5050"))
 	row.cells.net:SetText(Signed(e.totals.net))
 	row.cells.transfers:SetText(Signed(e.totals.transfers))
-	row.cells.balance:SetText(e.balance and AM.FormatGoldCompact(e.balance) or (GREY .. "-|r"))
+	row.cells.balance:SetText(e.balance and AM.FormatGoldAt("gold", e.balance) or (GREY .. "-|r"))
 	row.selected:SetShown(state.selected == e.char.guid)
 end
 
@@ -124,7 +128,7 @@ local function CreatePeriodBar(panel)
 	panel.kinds = {}
 	local previous
 	for _, def in ipairs(KINDS) do
-		local b = AM.CreateButton(panel, def.label, 64, function()
+		local b = AM.CreateFilterButton(panel, def.label, 64, function()
 			AltMasterDB.settings.goldPeriod = def.key
 			Go(0)
 		end)
@@ -174,9 +178,10 @@ end
 -- Bars up (green) for a positive result, down (red) for a negative one
 local function LayoutChart(chart)
 	local width, height = chart:GetWidth(), chart:GetHeight()
-	if width <= 0 or height <= 0 or not chart.bars[1].totals then return end
+	if width <= 0 or height <= 0 or not chart.count then return end
 	local up, down = 0, 0
-	for _, b in ipairs(chart.bars) do
+	for i = 1, chart.count do
+		local b = chart.bars[i]
 		up, down = math.max(up, b.totals.net), math.max(down, -b.totals.net)
 	end
 	local range = up + down
@@ -185,8 +190,10 @@ local function LayoutChart(chart)
 	chart.zero:ClearAllPoints()
 	chart.zero:SetPoint("LEFT", chart, "BOTTOMLEFT", 0, zero)
 	chart.zero:SetPoint("RIGHT", chart, "BOTTOMRIGHT", 0, zero)
-	local slot = width / #chart.bars
-	for i, b in ipairs(chart.bars) do
+	local slot = width / chart.count
+	local gap = slot >= 12 and 4 or slot >= 6 and 2 or 1
+	for i = 1, chart.count do
+		local b = chart.bars[i]
 		b:ClearAllPoints()
 		b:SetPoint("BOTTOMLEFT", (i - 1) * slot, 0)
 		b:SetSize(slot, height)
@@ -194,7 +201,7 @@ local function LayoutChart(chart)
 		b.fill:SetShown(net ~= 0)
 		b.fill:ClearAllPoints()
 		if net ~= 0 then
-			b.fill:SetSize(math.max(2, slot - 4), math.max(1, usable * math.abs(net) / range))
+			b.fill:SetSize(math.max(1, slot - gap), math.max(1, usable * math.abs(net) / range))
 			b.fill:SetPoint(net > 0 and "BOTTOM" or "TOP", b, "BOTTOM", 0, zero)
 			if net > 0 then b.fill:SetColorTexture(0.15, 0.8, 0.15, 0.9) else b.fill:SetColorTexture(0.9, 0.25, 0.25, 0.9) end
 		end
@@ -205,7 +212,7 @@ local function CreateDetail(panel)
 	local d = CreateFrame("Frame", nil, panel)
 	d:SetWidth(DETAIL_W)
 	d:SetPoint("TOPRIGHT", 0, -30)
-	d:SetPoint("BOTTOMRIGHT", 0, 16)
+	d:SetPoint("BOTTOMRIGHT", 0, 18)
 	local bg = d:CreateTexture(nil, "BACKGROUND")
 	bg:SetAllPoints()
 	bg:SetColorTexture(0, 0, 0, 0.25)
@@ -217,25 +224,25 @@ local function CreateDetail(panel)
 		local line = {}
 		function line:SetY(newY)
 			self.label:SetPoint("TOPLEFT", 8, newY)
-			self.inc:SetPoint("TOPLEFT", 134, newY)
-			self.out:SetPoint("TOPLEFT", 210, newY)
+			self.inc:SetPoint("TOPLEFT", 158, newY)
+			self.out:SetPoint("TOPLEFT", 242, newY)
 		end
-		line.label = AM.CreateText(d, template, "LEFT", 128)
-		line.inc = AM.CreateText(d, template, "RIGHT", 72)
-		line.out = AM.CreateText(d, template, "RIGHT", 72)
+		line.label = AM.CreateText(d, template, "LEFT", 150)
+		line.inc = AM.CreateText(d, template, "RIGHT", 80)
+		line.out = AM.CreateText(d, template, "RIGHT", 80)
 		line:SetY(y)
 		return line
 	end
-	local head = Line(-28, "GameFontDisableSmall")
+	local head = Line(-28, "GameFontDisable")
 	head.label:SetText("Category")
 	head.inc:SetText("In")
 	head.out:SetText("Out")
 	d.lines = {}
 	for i, def in ipairs(AM.GOLD_CATEGORIES) do
-		d.lines[i] = Line(0, "GameFontHighlightSmall")
+		d.lines[i] = Line(0, "GameFontHighlight")
 		d.lines[i].label:SetText(def.label)
 	end
-	d.total = Line(0, "GameFontNormalSmall")
+	d.total = Line(0, "GameFontNormal")
 	d.total.label:SetText("Total")
 	d.rule = d:CreateTexture(nil, "ARTWORK")
 	d.rule:SetColorTexture(1, 0.82, 0, 0.25)
@@ -265,7 +272,7 @@ local function CreateDetail(panel)
 	local bottom = -28 - (#AM.GOLD_CATEGORIES + 2) * LINE_H
 	d.chartTop = 24 - bottom
 
-	d.chartTitle = AM.CreateText(d, "GameFontDisableSmall", "LEFT", DETAIL_W - 16)
+	d.chartTitle = AM.CreateText(d, "GameFontDisable", "LEFT", DETAIL_W - 16)
 	d.chartTitle:SetPoint("TOPLEFT", 8, bottom - 8)
 	local chart = CreateFrame("Frame", nil, d)
 	chart:SetPoint("TOPLEFT", 8, bottom - 24)
@@ -273,8 +280,7 @@ local function CreateDetail(panel)
 	chart.zero = chart:CreateTexture(nil, "OVERLAY")
 	chart.zero:SetHeight(1)
 	chart.zero:SetColorTexture(1, 1, 1, 0.3)
-	chart.bars = {}
-	for i = 1, BARS do chart.bars[i] = CreateBar(chart, i) end
+	chart.bars = {} -- created as needed; chart.count: how many are shown
 	chart:SetScript("OnSizeChanged", LayoutChart)
 	d.chart = chart
 
@@ -309,16 +315,24 @@ local function RefreshDetail(d, chars, period)
 	d.total.out:SetText(Plain(totals.spent, "|cffff5050"))
 	d.reset:SetEnabled(selected ~= nil)
 
-	d.chartTitle:SetText(string.format("Result of the last %d %ss", BARS, Kind()))
+	local count = BarCount()
+	d.chartTitle:SetText(string.format("Result of the last %d %ss", count, Kind()))
 	-- The chart ends at the current period, or further back so the one shown is in it
-	local last = state.offset > -BARS and 0 or state.offset
-	for i, b in ipairs(d.chart.bars) do
-		b.offset = last - BARS + i
-		b.period = AM.GoldPeriod(Kind(), b.offset)
-		b.totals = AM.GoldTotals(shown, b.period)
-		b.current:SetShown(b.offset == state.offset)
+	local last = state.offset > -count and 0 or state.offset
+	local bars, periods = d.chart.bars, {}
+	for i = 1, count do periods[i] = AM.GoldPeriod(Kind(), last - count + i) end
+	local barTotals = AM.GoldTotalsList(shown, periods)
+	for i = 1, math.max(count, #bars) do
+		local b = bars[i]
+		if not b then b = CreateBar(d.chart, i); bars[i] = b end
+		b:SetShown(i <= count)
+		if i <= count then
+			b.offset, b.period, b.totals = last - count + i, periods[i], barTotals[i]
+			b.current:SetShown(b.offset == state.offset)
+		end
 	end
-	if last < 0 then d.chartTitle:SetText(string.format("Result of %d %ss", BARS, Kind())) end
+	d.chart.count = count
+	if last < 0 then d.chartTitle:SetText(string.format("Result of %d %ss", count, Kind())) end
 	-- A small window has room for the categories only
 	local fits = d:GetHeight() - d.chartTop >= 45
 	d.chart:SetShown(fits)
@@ -371,21 +385,21 @@ local function Create(panel)
 	})
 	panel.table.header:SetPoint("TOPLEFT", 0, -30)
 	panel.table.header:SetPoint("TOPRIGHT", -(DETAIL_W + 28), -30)
-	panel.table.list:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -(DETAIL_W + 28), 36)
+	panel.table.list:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -(DETAIL_W + 28), 38)
 
 	WatchBackgroundClicks(panel)
 
 	panel.total = AM.CreateText(panel, "GameFontHighlight", "LEFT")
-	panel.total:SetPoint("BOTTOMLEFT", 4, 18)
+	panel.total:SetPoint("BOTTOMLEFT", 4, 20)
 	panel.total:SetPoint("RIGHT", panel.detail, "LEFT", -8, 0)
-	panel.hint = AM.CreateText(panel, "GameFontDisableSmall", "LEFT")
+	panel.hint = AM.CreateText(panel, "GameFontDisable", "LEFT")
 	panel.hint:SetPoint("BOTTOMLEFT", 2, 0)
 end
 
 local function Refresh(panel)
 	local period = AM.GoldPeriod(Kind(), state.offset)
 	if state.selected and not AM:GetChar(state.selected) then state.selected = nil end
-	for key, b in pairs(panel.kinds) do b:SetEnabled(key ~= Kind()) end
+	for key, b in pairs(panel.kinds) do b:SetSelected(key == Kind()) end
 	panel.period:SetText(period.label)
 	panel.next:SetEnabled(state.offset < 0)
 	panel.now:SetShown(state.offset < 0)
@@ -411,4 +425,5 @@ local function Refresh(panel)
 	RefreshDetail(panel.detail, chars, period)
 end
 
-AM:RegisterPanel({ key = "gold", label = "Gold", create = Create, refresh = Refresh })
+AM:RegisterPanel({ key = "gold", label = "Gold", icon = "Interface\\Icons\\INV_Misc_Coin_01",
+	create = Create, refresh = Refresh })

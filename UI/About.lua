@@ -95,7 +95,7 @@ local function Create(page)
 	local name = top:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
 	name:SetPoint("TOPLEFT", icon, "TOPRIGHT", 14, -6)
 	name:SetText("AltMaster")
-	local version = top:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+	local version = top:CreateFontString(nil, "OVERLAY", "GameFontDisable")
 	version:SetPoint("LEFT", name, "RIGHT", 10, -2)
 	page.version = version
 	local summary = top:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
@@ -107,7 +107,7 @@ local function Create(page)
 
 	-- Modules
 	Header(sp, "Modules")
-	sp:Add(AM.CreateParagraph("GameFontHighlightSmall",
+	sp:Add(AM.CreateParagraph("GameFontHighlight",
 		"Each module can be turned on or off in the Settings tab (the gear on the right). Turning a module off only hides its information: AltMaster keeps recording it, so nothing is missing when you turn it on again.",
 		unpack(GREY)), { gap = 8, fill = true })
 

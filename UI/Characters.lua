@@ -1,7 +1,7 @@
 -- AltMaster: "Characters" tab (experience and rested XP)
 local _, AM = ...
 
-local ICON_W = 24
+local ICON_W = 29
 local ROW_H = AM.CHAR_ROW_HEIGHT -- two lines: name, then guild and rank
 
 -- Column shown only while its General module option is on (Core/Options.lua)
@@ -23,7 +23,7 @@ end
 local function CreateLegacyCell(row)
 	local b = CreateFrame("Button", nil, row)
 	b:SetHeight(22)
-	b.text = AM.CreateText(b, "GameFontHighlightSmall", "CENTER")
+	b.text = AM.CreateText(b, "GameFontHighlight", "CENTER")
 	b.text:SetAllPoints()
 	local hl = b:CreateTexture(nil, "HIGHLIGHT")
 	hl:SetAllPoints()
@@ -38,7 +38,8 @@ local function CreateLegacyCell(row)
 		local legacy = c.legacy
 		if not legacy then self.text:SetText("|cff808080-|r"); self.flag:Hide(); return end
 		local shield = CreateAtlasMarkup("UI-Legacy-Points-icon-c60", 11, 15)
-		local text = shield .. " " .. LegacyTreesText(legacy)
+		local text = LegacyTreesText(legacy)
+		if AltMasterDB.settings.legacyIcon then text = shield .. " " .. text end
 		local available = AM.LegacyPoints(c) or 0
 		local waiting = available > 0
 		if waiting then
@@ -81,15 +82,24 @@ local function CreateTalentCell(row)
 	b.icon:SetSize(18, 18)
 	b.icon:SetPoint("LEFT", 0, 0)
 	b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-	b.text = AM.CreateText(b, "GameFontHighlightSmall", "LEFT")
-	b.text:SetPoint("LEFT", b.icon, "RIGHT", 4, 0)
+	b.text = AM.CreateText(b, "GameFontHighlight", "LEFT")
 	b.text:SetPoint("RIGHT")
 	local hl = b:CreateTexture(nil, "HIGHLIGHT")
 	hl:SetAllPoints(b.icon)
 	hl:SetTexture("Interface\\Buttons\\ButtonHilight-Square")
 	hl:SetBlendMode("ADD")
+	-- Without the icon, the whole cell lights up, like the Legacy one
+	local cellLight = b:CreateTexture(nil, "HIGHLIGHT")
+	cellLight:SetAllPoints()
+	cellLight:SetColorTexture(1, 1, 1, 0.08)
 	function b:SetChar(c)
 		self.char = c
+		local shown = AltMasterDB.settings.talentIcon -- option
+		self.icon:SetShown(shown)
+		hl:SetShown(shown)
+		cellLight:SetShown(not shown)
+		self.text:SetPoint("LEFT", shown and 22 or 0, 0)
+		self.text:SetJustifyH(shown and "LEFT" or "CENTER")
 		local summary, best = AM.TalentSummary(c)
 		if summary then
 			self.icon:SetTexture(best and best.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
@@ -129,7 +139,7 @@ local function RespecColumn(kind, title, open)
 		create = function(row)
 			local b = CreateFrame("Button", nil, row)
 			b:SetHeight(22)
-			b.text = AM.CreateText(b, "GameFontHighlightSmall", "CENTER")
+			b.text = AM.CreateText(b, "GameFontHighlight", "CENTER")
 			b.text:SetAllPoints()
 			local hl = b:CreateTexture(nil, "HIGHLIGHT")
 			hl:SetAllPoints()
@@ -163,7 +173,7 @@ local function CreateReadOnlyCheck(row)
 	f.check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
 	f.check:SetSize(20, 20)
 	f.check:SetPoint("CENTER")
-	f.unknown = AM.CreateText(f, "GameFontDisableSmall", "CENTER")
+	f.unknown = AM.CreateText(f, "GameFontDisable", "CENTER")
 	f.unknown:SetPoint("CENTER")
 	f.unknown:SetText("?")
 	function f:SetValue(value)
@@ -187,16 +197,16 @@ local COLS = {
 		layout = AM.LayoutNameCell },
 	{ key = "level", label = "Lvl", width = 34, minWidth = 28, justify = "CENTER", descFirst = true,
 		value = function(e) return e.char.level end },
-	{ key = "xp", label = "Experience", shown = Option("experience"), width = 115, minWidth = 50, descFirst = true,
+	{ key = "xp", label = "Experience", shown = Option("experience"), width = 105, minWidth = 50, descFirst = true,
 		value = function(e)
 			local c = e.char
 			if e.rest.maxLevel then return math.huge end
 			if not c.xpMax or c.xpMax <= 0 then return nil end
 			return (c.level or 0) + (c.xp or 0) / c.xpMax
 		end,
-		create = function(row) return AM.CreateXPBar(row, 100, 14) end,
+		create = function(row) return AM.CreateXPBar(row, 100, 16) end,
 		layout = function(bar, width) bar:SetWidth(math.max(20, width - 10)) end },
-	{ key = "rested", label = "Rested", shown = Option("experience"), width = 80, justify = "CENTER", descFirst = true,
+	{ key = "rested", label = "Rested", shown = Option("experience"), width = 90, justify = "CENTER", descFirst = true,
 		value = function(e) return (e.rest.maxLevel or e.rest.noData) and nil or e.rest.levelPct end },
 	{ key = "fullIn", label = "Full in", shown = Option("experience"), width = 85, justify = "CENTER", value = RestTime },
 	{ key = "zone", label = "Location", shown = Option("location"), width = 105, value = function(e) return e.char.zone end },
@@ -225,14 +235,14 @@ local COLS = {
 		layout = function(cell, width) cell:SetWidth(math.max(20, width - 6)) end },
 	RespecColumn("legacy", "Legacy respec cost", function(c) AM:ShowLegacyWindow(c) end),
 	-- Read-only: recorded by the character itself (transmog NPC)
-	{ key = "transmog", label = "Transmog", shown = Option("transmog"), width = 62, minWidth = 40, justify = "CENTER", descFirst = true,
+	{ key = "transmog", label = "Transmog", shown = Option("transmog"), width = 78, minWidth = 40, justify = "CENTER", descFirst = true,
 		value = function(e)
 			if e.char.transmogEnabled == nil then return nil end
 			return e.char.transmogEnabled and 1 or 0
 		end,
 		create = CreateReadOnlyCheck,
 		layout = function(cell, width) cell:SetWidth(math.max(20, width - 6)) end },
-	{ key = "lastSeen", label = "Last login", shown = Option("lastSeen"), width = 90, justify = "RIGHT", descFirst = true,
+	{ key = "lastSeen", label = "Last login", shown = Option("lastSeen"), width = 105, justify = "RIGHT", descFirst = true,
 		value = function(e) return AM:IsCurrent(e.char) and math.huge or (e.char.lastSeen or 0) end },
 }
 
@@ -311,7 +321,7 @@ end
 
 local function InitRow(row)
 	row.classIcon = row:CreateTexture(nil, "ARTWORK")
-	row.classIcon:SetSize(18, 18)
+	row.classIcon:SetSize(AM.CHAR_ICON_SIZE, AM.CHAR_ICON_SIZE)
 	row.classIcon:SetPoint("LEFT", 3, 0)
 
 	row:SetScript("OnEnter", ShowTooltip)
@@ -336,7 +346,7 @@ local function FillRow(row, entry)
 	local c, r = entry.char, entry.rest
 	row.char, row.rest = c, r
 	local cells = row.cells
-	AM.SetClassIcon(row.classIcon, c.class)
+	AM.SetCharIcon(row.classIcon, c)
 
 	AM.FillNameCell(cells.name, c)
 	cells.level:SetText(c.level or "?")
@@ -361,7 +371,7 @@ local function FillRow(row, entry)
 
 	local zone = c.zone or "?"
 	cells.zone:SetText(r.resting and (REST_ICON .. " " .. zone) or ("|cffb0b0b0" .. zone .. "|r"))
-	cells.gold:SetText(AM.FormatGoldCompact(c.money))
+	cells.gold:SetText(AM.FormatGoldAt("characters", c.money))
 	cells.lastSeen:SetText(AM:IsCurrent(c) and "|cff20ff20online|r" or AM.FormatLastSeen(time() - (c.lastSeen or 0)))
 	cells.transmog:SetValue(c.transmogEnabled)
 	cells.talents:SetChar(c)
@@ -391,9 +401,9 @@ local function Create(panel)
 	})
 	panel.table.header:SetPoint("TOPLEFT", 0, 0)
 	panel.table.header:SetPoint("TOPRIGHT", -20, 0)
-	panel.table.list:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -20, 16)
+	panel.table.list:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -20, 18)
 
-	local hint = AM.CreateText(panel, "GameFontDisableSmall", "LEFT")
+	local hint = AM.CreateText(panel, "GameFontDisable", "LEFT")
 	hint:SetPoint("BOTTOMLEFT", 2, 0)
 	hint:SetText("Click a column title to sort, drag its edge to resize, right-click the titles to reset. Orange = outside a rested area (4x slower).")
 end
@@ -406,4 +416,5 @@ local function Refresh(panel)
 	panel.table:SetData(entries)
 end
 
-AM:RegisterPanel({ key = "characters", label = "Characters", create = Create, refresh = Refresh })
+AM:RegisterPanel({ key = "characters", label = "Characters", icon = "Interface\\Icons\\Achievement_GuildPerk_EverybodysFriend",
+	create = Create, refresh = Refresh })

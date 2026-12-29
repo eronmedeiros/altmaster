@@ -1,4 +1,6 @@
--- AltMaster: main window with tabs
+-- AltMaster: main window. Its tabs are one per kind of data (panels), then Settings and About
+-- (side pages). They are on the right or left edge, with icons like the game's profession window,
+-- or below the window, with text only (option "Tab position").
 local _, AM = ...
 
 AM.panels = {}
@@ -8,15 +10,16 @@ AM.sidePages = {}
 -- Module (Options page) each tab belongs to
 local PANEL_MODULE = { characters = "general", professions = "professions", inventory = "inventory", guild = "guild", gold = "gold" }
 
--- Registers a bottom tab. def = { key=, label=, create=function(panel), refresh=function(panel) }
+-- Registers a tab with the characters' data, in the order of the .toc file.
+-- def = { key=, label=, icon=, create=function(panel), refresh=function(panel) }
 function AM:RegisterPanel(def)
 	def.module = def.module or PANEL_MODULE[def.key]
 	table.insert(self.panelOrder, def)
 	self.panels[def.key] = def
 end
 
--- Registers a side tab on the right of the window, like the game's profession window
--- (About, Settings). def = { key=, label=, icon=, create=function(page), refresh=function(page) }
+-- Registers a tab about AltMaster itself (Settings, About): always shown, after the panels.
+-- Same def as RegisterPanel.
 function AM:RegisterSidePage(def)
 	def.side = true
 	table.insert(self.sidePages, def)
@@ -26,21 +29,20 @@ local function PanelEnabled(def)
 	return not def.module or AM:ModuleEnabled(def.module)
 end
 
--- Shows one page: a bottom tab's panel or a side tab's page
-local function ShowPage(def, index)
-	local f = AM.frame
-	for _, d in ipairs(AM.panelOrder) do d.frame:SetShown(d == def) end
-	for _, d in ipairs(AM.sidePages) do
-		if d.frame then d.frame:SetShown(d == def) end
-		if d.tab then d.tab:SetChecked(d == def) end
-	end
-	if index then
-		PanelTemplates_SetTab(f, index)
-	elseif f.Tabs then
-		-- A side page: no bottom tab is selected
-		f.selectedTab = nil
-		for _, tab in ipairs(f.Tabs) do
-			PanelTemplates_DeselectTab(tab)
+-- Each page has two tabs, an icon one (def.sideTab) and a text one (def.bottomTab): only those of
+-- the chosen position are shown, but both are kept marked
+local function MarkTab(def, selected)
+	if not def.sideTab then return end
+	def.sideTab:SetChecked(selected)
+	if selected then PanelTemplates_SelectTab(def.bottomTab) else PanelTemplates_DeselectTab(def.bottomTab) end
+end
+
+-- Shows one page (a panel or a side page) and marks its tab
+local function ShowPage(def)
+	for _, list in ipairs({ AM.panelOrder, AM.sidePages }) do
+		for _, d in ipairs(list) do
+			if d.frame then d.frame:SetShown(d == def) end
+			MarkTab(d, d == def)
 		end
 	end
 	AM.currentPanel = def
@@ -56,7 +58,7 @@ end
 -- With no index (every module is off) the Settings page is shown
 local function SelectTab(index)
 	if index then
-		ShowPage(AM.panelOrder[index], index)
+		ShowPage(AM.panelOrder[index])
 	else
 		local settings = SidePage("settings") or AM.sidePages[1]
 		if settings and settings.frame then ShowPage(settings) end
@@ -77,25 +79,77 @@ local function FirstEnabledTab()
 	return nil
 end
 
--- Shows only the tabs of the modules that are on (called when a module is turned on or off)
-function AM:UpdateTabs()
-	local f = self.frame
-	if not f or not f.Tabs then return end
-	local previous
-	for i, def in ipairs(self.panelOrder) do
-		local tab = f.Tabs[i]
-		local enabled = PanelEnabled(def)
-		tab:SetShown(enabled)
-		if enabled then
-			tab:ClearAllPoints()
-			if previous then
-				tab:SetPoint("TOPLEFT", previous, "TOPRIGHT", 3, 0)
-			else
-				tab:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 12, 2)
+-- Places the tabs at the chosen position, only those of the modules that are on: from top to bottom
+-- on the sides, from left to right below the window. When the window is too small for all of them,
+-- they shrink together.
+local SIDE_TOP, SIDE_GAP = 60, 2
+local BOTTOM_LEFT, BOTTOM_GAP, BOTTOM_OVERLAP = 12, 3, 2
+
+local function LayoutTabs(f)
+	local position = AltMasterDB.settings.tabPosition
+	local bottom, left = position == "bottom", position == "left"
+	local shown, needed = {}, 0
+	for _, list in ipairs({ AM.panelOrder, AM.sidePages }) do
+		for _, def in ipairs(list) do
+			if def.sideTab then
+				local enabled = PanelEnabled(def)
+				def.sideTab:SetShown(enabled and not bottom)
+				def.bottomTab:SetShown(enabled and bottom)
+				if enabled then
+					local tab = bottom and def.bottomTab or def.sideTab
+					table.insert(shown, tab)
+					needed = needed + (bottom and tab:GetWidth() + BOTTOM_GAP or tab:GetHeight() + SIDE_GAP)
+				end
 			end
-			previous = tab
 		end
 	end
+	if #shown == 0 then return end
+	local available = bottom and f:GetWidth() - 2 * BOTTOM_LEFT or f:GetHeight() - SIDE_TOP
+	local scale = math.max(0.5, math.min(1, available / needed))
+	for i, tab in ipairs(shown) do
+		local previous = shown[i - 1]
+		tab:SetScale(scale)
+		tab:ClearAllPoints()
+		if bottom then
+			if previous then
+				tab:SetPoint("TOPLEFT", previous, "TOPRIGHT", BOTTOM_GAP, 0)
+			else
+				tab:SetPoint("TOPLEFT", f, "BOTTOMLEFT", BOTTOM_LEFT / scale, BOTTOM_OVERLAP / scale)
+			end
+		else
+			AM.SetSideTabMirrored(tab, left)
+			if previous then
+				tab:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, -SIDE_GAP)
+			elseif left then
+				tab:SetPoint("TOPRIGHT", f, "TOPLEFT", 0, -SIDE_TOP / scale)
+			else
+				tab:SetPoint("TOPLEFT", f, "TOPRIGHT", 0, -SIDE_TOP / scale)
+			end
+		end
+	end
+	-- The tabs stick out of the window: the room they take on each edge is kept on screen too
+	local width, height = math.floor(shown[1]:GetWidth() * scale), math.floor(shown[1]:GetHeight() * scale)
+	f.tabRoom = {
+		left = left and width or 0,
+		right = not left and not bottom and width or 0,
+		bottom = bottom and height - BOTTOM_OVERLAP or 0,
+	}
+	f:SetClampRectInsets(-f.tabRoom.left, f.tabRoom.right, 0, -f.tabRoom.bottom)
+end
+
+-- Called when the option "Tab position" changes
+function AM:ApplyTabPosition()
+	local f = self.frame
+	if not f or not f.tabsReady then return end
+	LayoutTabs(f)
+	self:ApplyMainLayout() -- makes room for the tabs on the new edge
+end
+
+-- Called when a module is turned on or off
+function AM:UpdateTabs()
+	local f = self.frame
+	if not f or not f.tabsReady then return end
+	LayoutTabs(f)
 	local current = self.currentPanel
 	if not current or (not current.side and not PanelEnabled(current)) then
 		SelectTab(FirstEnabledTab())
@@ -117,12 +171,12 @@ function AM:ShowPanel(key)
 end
 
 -- Window size and position.
--- Default size: 70% of the screen's width and height. Smallest size: the Inventory tab's top bar must fit.
+-- Default size: 70% of the screen's width and height. Smallest size: the texts of every tab must fit.
 -- Default position: where the game opens its own windows (Character, Friends, Spellbook): the
 -- top left corner of the screen, at UIParent's LEFT_OFFSET / TOP_OFFSET.
 -- The size and the position are saved when the player changes them, unless the window is locked.
 local SCREEN_FRACTION = 0.7
-local MIN_W, MIN_H = 880, 400
+local MIN_W, MIN_H = 960, 420
 
 local function Locked()
 	return AltMasterDB.settings.lockWindow
@@ -152,16 +206,18 @@ function AM:ApplyMainLayout()
 	local s = AltMasterDB.settings
 	local scale = f:GetScale()
 	local width, height = DefaultSize(f)
-	-- Never bigger than the screen (a size saved before could be)
-	local screenW, screenH = UIParent:GetWidth() / scale, UIParent:GetHeight() / scale
+	-- Never bigger than the screen, tabs included (a size saved before could be)
+	local room = f.tabRoom or { left = 0, right = 0, bottom = 0 }
+	local screenW = UIParent:GetWidth() / scale - room.left - room.right
+	local screenH = UIParent:GetHeight() / scale - room.bottom
 	f:SetSize(math.max(MIN_W, math.min(screenW, s.mainWidth or width)), math.max(MIN_H, math.min(screenH, s.mainHeight or height)))
 	f:ClearAllPoints()
 	if s.mainLeft and s.mainTop then
-		f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", s.mainLeft / scale, s.mainTop / scale)
+		f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", math.max(room.left, s.mainLeft / scale), s.mainTop / scale)
 	else
 		local x = (UIParent:GetAttribute("LEFT_OFFSET") or 16) / scale
 		local y = (UIParent:GetAttribute("TOP_OFFSET") or -104) / scale
-		f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", x, y)
+		f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", math.max(room.left, x), y)
 	end
 end
 
@@ -205,7 +261,7 @@ local function CreateResizeGrip(f)
 	grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
 	-- Sized by hand from the cursor, not with the game's StartSizing: StartSizing measured from
 	-- the old anchor (the window was just re-anchored) and with the window's scale and the
-	-- screen clamp (which includes the side tabs), so the window jumped to a huge size and then
+	-- screen clamp (which includes the tabs), so the window jumped to a huge size and then
 	-- shrank as the mouse moved. Here the new size is always the size at the click plus how
 	-- far the cursor moved.
 	local function CursorPosition()
@@ -235,11 +291,10 @@ local function CreateResizeGrip(f)
 			if not start then return end
 			if not IsMouseButtonDown("LeftButton") then StopSizing() return end
 			local cx, cy = CursorPosition()
-			-- Never past the screen's right or bottom edge (the side tabs stay visible)
+			-- Never past the screen's right or bottom edge (the tabs stay visible)
 			local screenW = UIParent:GetWidth() * UIParent:GetEffectiveScale() / f:GetEffectiveScale()
-			local tabs = f.sideTabWidth or 0
-			local maxW = math.max(MIN_W, screenW - start.left - tabs)
-			local maxH = math.max(MIN_H, start.top)
+			local maxW = math.max(MIN_W, screenW - start.left - f.tabRoom.right)
+			local maxH = math.max(MIN_H, start.top - f.tabRoom.bottom)
 			local width = math.min(maxW, math.max(MIN_W, start.width + (cx - start.x)))
 			local height = math.min(maxH, math.max(MIN_H, start.height - (cy - start.y)))
 			if math.abs(width - f:GetWidth()) >= 0.5 or math.abs(height - f:GetHeight()) >= 0.5 then
@@ -264,19 +319,30 @@ local function CreateResizeGrip(f)
 	end)
 end
 
--- A side tab drawn like the game's profession window tabs (LargeSideTabButtonTemplate)
-local function SideTabClicked(def)
-	if def.frame then ShowPage(def) end -- the tab plays the game's tab sound
-end
-
-local function CreateSideTab(f, def, previous)
-	local tab = AM.CreateSideTab(f, def.icon, def.label, function() SideTabClicked(def) end)
-	if previous then
-		tab:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, -2)
-	else
-		tab:SetPoint("TOPLEFT", f, "TOPRIGHT", 0, -60)
+-- Creates the tabs (icon and text, see MarkTab) and the page of each def
+local function CreatePages(f, list)
+	for _, def in ipairs(list) do
+		def.sideTab = AM.CreateSideTab(f, def.icon, def.label, function()
+			ShowPage(def) -- the tab plays the game's tab sound
+		end)
+		def.bottomTab = CreateFrame("Button", nil, f, "PanelTabButtonTemplate")
+		def.bottomTab:SetText(def.label)
+		PanelTemplates_TabResize(def.bottomTab, 0)
+		def.bottomTab:SetScript("OnClick", function()
+			PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB)
+			ShowPage(def)
+		end)
+		local page = CreateFrame("Frame", nil, f.Inset)
+		page:SetPoint("TOPLEFT", 9, -9) -- inside the inner frame
+		page:SetPoint("BOTTOMRIGHT", -9, 9)
+		page:Hide()
+		def.frame = page
+		local ok, err = pcall(def.create, page)
+		if not ok then
+			def.broken = true
+			geterrorhandler()(err)
+		end
 	end
-	return tab
 end
 
 function AM:CreateMainFrame()
@@ -297,60 +363,13 @@ function AM:CreateMainFrame()
 		if not Locked() then SavePosition(self) end
 	end)
 
-	f.subtitle = AM.CreateText(f, "GameFontNormalSmall", "RIGHT", 480)
+	f.subtitle = AM.CreateText(f, "GameFontNormal", "RIGHT", 480)
 	f.subtitle:SetPoint("TOPRIGHT", f, "TOPRIGHT", -14, -38)
 
-	f.Tabs = {}
-	for i, def in ipairs(self.panelOrder) do
-		local tab = CreateFrame("Button", "AltMasterFrameTab" .. i, f, "PanelTabButtonTemplate")
-		tab:SetID(i)
-		tab:SetText(def.label)
-		PanelTemplates_TabResize(tab, 0)
-		if i == 1 then
-			tab:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 12, 2)
-		else
-			tab:SetPoint("TOPLEFT", f.Tabs[i - 1], "TOPRIGHT", 3, 0)
-		end
-		tab:SetScript("OnClick", function(self)
-			PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB)
-			SelectTab(self:GetID())
-		end)
-		f.Tabs[i] = tab
-
-		local panel = CreateFrame("Frame", nil, f.Inset)
-		panel:SetPoint("TOPLEFT", 6, -6)
-		panel:SetPoint("BOTTOMRIGHT", -6, 6)
-		panel:Hide()
-		def.frame = panel
-		local ok, err = pcall(def.create, panel)
-		if not ok then
-			def.broken = true
-			geterrorhandler()(err)
-		end
-	end
-	PanelTemplates_SetNumTabs(f, #self.panelOrder)
-
-	-- Side tabs on the right edge (About, Settings) and their pages
-	local previous
-	for _, def in ipairs(self.sidePages) do
-		def.tab = CreateSideTab(f, def, previous)
-		previous = def.tab
-		local page = CreateFrame("Frame", nil, f.Inset)
-		page:SetPoint("TOPLEFT", 6, -6)
-		page:SetPoint("BOTTOMRIGHT", -6, 6)
-		page:Hide()
-		def.frame = page
-		local ok, err = pcall(def.create, page)
-		if not ok then
-			def.broken = true
-			geterrorhandler()(err)
-		end
-	end
-	-- The side tabs stick out of the window: keep them on screen too
-	if previous then
-		f.sideTabWidth = math.floor(previous:GetWidth())
-		f:SetClampRectInsets(0, -f.sideTabWidth, 0, 0)
-	end
+	CreatePages(f, self.panelOrder)
+	CreatePages(f, self.sidePages)
+	f.tabsReady = true
+	f:HookScript("OnSizeChanged", LayoutTabs)
 
 	-- Keep the timers up to date while the window is open
 	f:SetScript("OnShow", function()
@@ -365,6 +384,7 @@ function AM:CreateMainFrame()
 
 	SelectTab(FirstEnabledTab())
 	self:UpdateTabs()
+	self:ApplyMainLayout() -- again, now that the room the tabs take is known
 	return f
 end
 
@@ -379,8 +399,8 @@ AM.START_TABS = {
 	{ key = "inventory", label = "Inventory" },
 	{ key = "guild", label = "Guild Bank" },
 	{ key = "gold", label = "Gold" },
-	{ key = "about", label = "About AltMaster" },
 	{ key = "settings", label = "Settings" },
+	{ key = "about", label = "About AltMaster" },
 	{ key = "last", label = "Last tab used" },
 }
 
@@ -425,7 +445,7 @@ function AM:RefreshUI(only)
 		total = total + (c.money or 0)
 		count = count + 1
 	end
-	f.subtitle:SetText(string.format("%d characters  ·  Total: %s", count, AM.FormatGoldCompact(total)))
+	f.subtitle:SetText(string.format("%d characters  ·  Total: %s", count, AM.FormatGoldAt("total", total)))
 
 	if self.currentPanel.broken or not PanelEnabled(self.currentPanel) then return end
 	local ok, err = pcall(self.currentPanel.refresh, self.currentPanel.frame)

@@ -20,16 +20,15 @@ AltMaster always opens on the **Opening tab** chosen in the options (Characters 
 
 Other ways to open AltMaster (options section **Shortcuts**):
 - **AltMaster button**: a round button you can turn on, resize (24–80 px) and drag anywhere on the screen. Click it to open or close AltMaster, right-click it for the settings. **Lock button position** keeps it from being dragged by accident; **Reset button position** puts it back near the middle of the screen.
-- **Key binding**: set it in the Shortcuts section (click, then press a key or combination; right-click removes it) or in Options > Keybindings > AddOns > AltMaster.
+- **Key binding**: set it in the Shortcuts page (click, then press a key or combination; right-click removes it) or in Options > Keybindings > AddOns > AltMaster.
 - **Action bar**: **Put AltMaster on an action bar** puts an AltMaster icon on the cursor; click an action bar slot to drop it there. It is a macro called "AltMaster" that runs `/am` (addons cannot add spells), so it uses one macro slot (account-wide, or character-specific when the account slots are full).
 
 The AltMaster window opens at 70% of the screen's width and height, in the top left corner where the game opens its own windows (Character, Friends, Spellbook). Move it by dragging its title and resize it by dragging the grip in its bottom right corner; the size and position are saved. **Lock AltMaster window** in the options keeps it where it is (no moving, no resizing); **Reset window size and position** restores the defaults.
 
-**Side tabs** on the right edge of the window, drawn like the game's profession window tabs:
+**Tabs** on the right edge of the window, drawn like the game's profession window tabs (hover one to see its name). The **Tab position** option moves them to the left edge, or below the window with their names instead of icons. They shrink when the window is too small for all of them:
+- **Characters**, **Professions**, **Inventory**, **Guild Bank** and **Gold**: the characters' data. The tabs of a module that is off are hidden.
+- **Settings** (gear): the same options as Options > AddOns > AltMaster, in the same pages (listed on the left). A change made in one place shows in the other. Options of a module that is off are greyed out. If every module is off, the window opens on this tab.
 - **About AltMaster** (AltMaster's icon): what the addon does, each module and whether it is on, the commands, a few tips and the link to report a bug.
-- **Settings** (gear): the same options as Options > AddOns > AltMaster, in the same sections. A change made in one place shows in the other. Options of a module that is off are greyed out. If every module is off, the window opens on this tab.
-
-Click a bottom tab to go back to the characters' data.
 
 ESC closes one window at a time: the profession window first, then the AltMaster window.
 
@@ -58,7 +57,8 @@ ESC closes one window at a time: the profession window first, then the AltMaster
 
 ### Professions tab
 - Guild name and rank under each character's name, like the Characters tab (same row height).
-- Two primary professions plus Cooking, First Aid and Fishing, with skill level / max.
+- One column per profession, with its icon: crafting professions first, then gathering, then secondary, each group in alphabetical order. Hover an icon to see the name, or turn on **Show profession names in the columns** in the options. Characters that have the profession show their skill level / max.
+- **Search** (top right, like in the Inventory and Guild Bank tabs): type the name of an item to see which characters can craft it. Each result shows the item, the character and its skill; click it to open that character's profession window on the recipe (the game's own window for the logged-in character). Only recorded recipes are found (see `*` below).
 - Gathering professions (Herbalism, Mining, Skinning, Fishing) show the level only.
 - **Click** a crafting profession:
   - logged-in character: opens the game's own profession window, shown above AltMaster;
@@ -67,29 +67,33 @@ ESC closes one window at a time: the profession window first, then the AltMaster
   - the game's own profession window: below the game's reagents, two per row (the game's reagents are arranged the same way, unless turned off in the options) (Auctionator's lines move below it). When it does not fit, the whole recipe panel scrolls (scroll bar or mouse wheel);
   - AltMaster's profession window: below the character's own reagents (the recipe panel scrolls too).
 - An orange `*` means the recipes are not recorded yet: log in with that character and open the profession once.
-- **Shift-click** a profession to link it in chat.
 
 ### Inventory tab
 - Character list with used/total bag and bank slots. **Left-click** a character to show its items; **right-click** to open its **Character Info** window (hover for a reminder).
-- Item grid filtered by All / Bags / Bank / Mail / Auctions / Equipped, with search.
-- **Sections** checkbox (top right): checked, the items are split into **Bags**, **Bank**, **Mail**, **Auctions** and **Equipped** sections, each with its details (free slots, when it was recorded, letters); unchecked, everything is in one grid. While searching, sections without matches are hidden and each section header shows how many were found. The choice is saved, and it also applies to the **All alts** results.
-- **By bag** / **By letter** switch on the Bags, Bank and Mail section headers: checked, the section is split into one group per bag (name, icon, free slots) or per letter (sender, subject, expiration, money, COD); unchecked, all its items are shown together. Each switch is saved.
+- Item grid with search and a **Filter** menu: check any combination of Bags, Bank, Mail, Auctions and Equipped, or use **Only Bags**, **Only Bank**... for a single one. The locations shown are named on the line below; the button's reset icon shows everything again.
+- **List** checkbox: checked, one item per line with its name, count and location; unchecked, item icons like in the bags. One character and **All alts** each keep their own choice (icons and list by default). With **All alts** in icons, each item has a single icon with the total of every character (one per section when grouped by location); hover it to see how many each character has.
+- **Group by** menu: **Location** splits the items into **Bags**, **Bank**, **Mail**, **Auctions** and **Equipped** sections, each with its details (free slots, when it was recorded, letters); **Type** into Equipment, Consumables, Materials, Recipes, Quest items, Bags and ammunition, Other and Junk (poor quality); **None** shows everything together. While searching, sections without matches are hidden and each section header shows how many were found. The choice is saved, and it also applies to the **All alts** results.
+- Click a section header to close or open it, or use **Collapse all** / **Expand all**. Closed sections are remembered, and **Collapse all** / **Expand all** also applies to the other **Group by** choices. Locations with nothing in them, or not recorded yet, are only named in a line at the end. Searches show the matches of every section, closed or not.
+- **Separate bags** / **Separate letters** switch on the Bags, Bank and Mail section headers: checked, the section is split into one group per bag (name, icon, free slots) or per letter (sender, subject, expiration, money, COD); unchecked, all its items are shown together. Each switch is saved.
 - Searches end with a **Total** line: items found and stacks (plus how many characters, with **All alts**).
 - **Mail** shows the items waiting in the mailbox, letter count, money attached, and when the first mail expires (red when under 3 days). Item tooltips show sender, expiration and COD. A mail icon next to each character shows how many letters are waiting.
 - **Auctions** shows the character's own auctions, recorded every time it opens the auction house (and after posting or cancelling there). Item tooltips show time left, buyout and current bid. Sold auctions, and auctions past their end, are shown in grey; the section header counts them. Opening the auction house again replaces the list. Opening a mailbox also removes the auctions whose letter is waiting there ("Auction successful", "Auction expired" or "Auction cancelled").
-- **All alts** checkbox: lists the items of every character, with who owns each one and where (sorted by name, filtered by All / Bags / Bank / Mail / Auctions / Equipped). Type an item name to search them.
+- **All alts** checkbox: lists the items of every character, with who owns each one and where (sorted by name, limited to the locations checked in the Filter menu). Type an item name to search them.
 
 ### Guild Bank tab
-- Left: every character with its guild and rank (grouped by guild). Left-click shows that character's guild bank, right-click opens Character Info.
-- Right: the guild bank of the selected character's guild: **Guild Bank** (all bank tabs) or one bank tab (the tab icons; grey = not recorded yet), search, guild money and when it was recorded and by whom.
-- **Sections** checkbox: checked, one section per bank tab (name, slots used, when it was recorded); unchecked, every item in one grid. While searching, a total is shown under the items.
+- Left: every guild your characters are in, with its tabard, its gold and when its bank was last recorded. The **+** under a guild shows those characters with their level (AltMaster remembers which guilds are open). Click a guild to show its bank; hover it to see the rank of each character. Characters without a guild are not listed. The game only gives the tabard of the logged-in character's guild: log in once with a character of each guild to record it.
+- Right: the selected guild's bank, with search, guild money and when it was recorded and by whom.
+- **Filter** menu: check the bank tabs to show, or use **Only ...** for a single one (dimmed icon = not recorded yet). The x on the button shows all of them again; so does choosing another guild.
+- **List**: one item per line, with its name, count and bank tab, instead of icons. One guild and **All guilds** each keep their own choice (icons and list by default).
+- **All guilds** checkbox: the items of every guild bank, with which guild has each one. Type an item name to search them. The Filter menu then lists the guilds, and Group by has **Guild** instead of Bank tab. As icons, each item is shown once, with the total of every guild. Click a line of the list, or a guild on the left, to go back to that guild's bank.
+- **Group by** menu: **Bank tab** (name, slots used, when it was recorded), **Type** (as in the Inventory tab) or **None**. Sections close and open like in the Inventory tab. While searching, a total is shown under the items.
 - The bank belongs to the guild: all characters of the same guild show the same data. It is recorded when a character opens the guild bank: AltMaster asks the server for each tab the character can view, one at a time, and reads it again when items move. Tabs the character cannot view keep what another character recorded.
 - Item tooltips also list the guild banks that hold the item.
 
 ### Gold tab
 - Gold earned and spent by each character per **Day**, **Week** (Monday to Sunday) or **Month**; the arrows go to earlier periods. Days follow the computer's clock.
 - Columns: **Earned**, **Spent**, **Result** (earned minus spent), **Transfers** (gold moved between your characters) and **Balance** (gold at the end of the period).
-- Right side: the gold in and out by category with the total (the same as Earned and Spent), and a chart with the result of the last 14 periods (hover a bar for its numbers, click it to show that period). It shows every character together; click a character to see only that one; click it again, or anywhere on the tab outside the list's characters and the controls, to go back to all of them. The chart is hidden when the window is too short for it.
+- Right side: the gold in and out by category with the total (the same as Earned and Spent), and a chart with the result of the last 30 days, 12 weeks or 12 months (the numbers can be changed in the options) (hover a bar for its numbers, click it to show that period). It shows every character together; click a character to see only that one; click it again, or anywhere on the tab outside the list's characters and the controls, to go back to all of them. The chart is hidden when the window is too short for it.
 - Categories: loot, quests, merchants, repairs, auction house, training, respecs, flights, mail (postage included), trades, guild bank and other. The game does not say why the gold changed: AltMaster goes by the window that is open and the letters taken or sent, so a few changes can land in the wrong category. The totals are always right.
 - **Between your characters** (mail between them, account bank) counts as spent by the character that sends the gold and earned by the one that gets it. Turn off **Count transfers between your characters** in the options (Gold module) to leave it out of Earned, Spent and Result.
 - **Not tracked** (changed while AltMaster was not running, e.g. the addon was disabled) is never part of the result.
@@ -128,37 +132,47 @@ ESC closes one window at a time: the profession window first, then the AltMaster
 - The logged-in character is not listed: the game's own arrow already shows it.
 
 ### Options
-Options > AddOns > **AltMaster** (or `/am options`), or the **Settings** side tab of the AltMaster window. Both show the same options, split into sections:
+Options > AddOns > **AltMaster** (or `/am options`), or the **Settings** side tab of the AltMaster window. Both show the same options, split into the same pages: in the game's Options window the pages are under **AltMaster** (its + button); in the Settings tab they are listed on the left.
 
-| Section | Option | Default |
+| Page | Option | Default |
 |---|---|---|
-| Window | Opening tab: the tab shown every time AltMaster is opened (Characters, Professions, Inventory, Guild Bank, Gold, About, Settings or Last tab used) | Characters |
-| Window | Lock AltMaster window (no moving, no resizing) | off |
-| Window | Window scale (70%–150%), one option per window: main, profession, Character Info, Talents and Legacy | 100% |
+| AltMaster ("General" in the Settings tab) | Opening tab: the tab shown every time AltMaster is opened (Characters, Professions, Inventory, Guild Bank, Gold, Settings, About or Last tab used) | Characters |
+| AltMaster | Lock AltMaster window (no moving, no resizing) | off |
+| AltMaster | Modules: General (Characters tab), Professions, Inventory, Guild Bank, Gold | on |
+| Appearance | Tab position: Right, Left (icons) or Bottom (names only) | Right |
+| Appearance | Character icon in the tabs: Class, Race or Spec (the talent tree with the most points) | Class |
+| Appearance | Gold precision: smallest coin shown (0g 0s 0c, 0g 0s or 0g), one option each for the total at the top and the Characters, Inventory, Guild Bank and Gold tabs | 0g 0s 0c |
+| Appearance | Window scale (70%–150%), one option per window: AltMaster, Profession, Character Info, Talents and Legacy | 100% |
+| Characters | Columns shown: Experience, Location, Gold, Mail, Talents, Legacy points, Respec cost, Transmog, Last login | all |
+| Characters | Icon in the Talents column | on |
+| Characters | Icon in the Legacy column | on |
+| Professions | Show profession names in the columns | off |
+| Professions | Reagents from All Characters in the game's profession window | on |
+| Professions | Two reagents per row in the game's profession window (off = the game's layout) | on |
+| Professions | Count mail in Reagents from All Characters | on |
+| Inventory | Group items by: Location, Type or None (same as the tab's Group by menu) | Location |
+| Inventory | Item view: one character (Icons or List) | Icons |
+| Inventory | Item view: All alts (Icons or List) | List |
+| Inventory | Item columns: most items per row (0–30; a wider window shows more, up to this number) | No limit |
+| Inventory | Character list in the mailbox (arrow in the "To:" box, last mailed first) | on |
+| Guild Bank | Group items by: Bank tab, Type or None (same as the tab's Group by menu) | Bank tab |
+| Guild Bank | Item view: one guild (Icons or List) | Icons |
+| Guild Bank | Item view: All guilds (Icons or List) | List |
+| Guild Bank | Item columns: most items per row (0–30) | No limit |
+| Gold | Count transfers between your characters (part of Earned, Spent and Result) | on |
+| Gold | Chart: days shown (7–90) | 30 |
+| Gold | Chart: weeks shown (4–52) | 12 |
+| Gold | Chart: months shown (3–60) | 12 |
+| Tooltips | Items: counts on alts | on |
+| Tooltips | Items: guild bank counts | on |
+| Tooltips | Recipes: status on alts | on |
 | Shortcuts | Hide minimap button | off |
+| Shortcuts | Key to open AltMaster | none |
 | Shortcuts | Show AltMaster button | off |
 | Shortcuts | Button size (24–80 px) | 40 px |
 | Shortcuts | Lock button position | off |
-| Shortcuts | Key to open AltMaster | none |
-| General module | **Enable General module** | on |
-| General module | Show experience, location, gold, mail, talents, Legacy points, respec cost, transmog, last login (Characters tab columns, one option each) | on |
-| Professions module | **Enable Professions module** | on |
-| Professions module | Show recipe status for alts (recipe tooltips) | on |
-| Professions module | Reagents from All Characters in the game's profession window | on |
-| Professions module | Two reagents per row in the game's profession window (off = the game's layout) | on |
-| Professions module | Count mail in Reagents from All Characters | on |
-| Inventory module | **Enable Inventory module** | on |
-| Inventory module | Show item counts on alts (item tooltips) | on |
-| Inventory module | Character list in the mailbox (arrow in the "To:" box, last mailed first) | on |
-| Inventory module | Show items in sections (Inventory tab, same as its Sections checkbox) | on |
-| Inventory module | Item columns: most items per row in the Inventory tab (0–30; a wider window shows more, up to this number) | No limit |
-| Guild Bank module | **Enable Guild Bank module** | on |
-| Guild Bank module | Show guild bank counts (item tooltips) | on |
-| Guild Bank module | Item columns: most items per row in the Guild Bank tab (0–30) | No limit |
-| Gold module | **Enable Gold module** | on |
-| Gold module | Count transfers between your characters (part of Earned, Spent and Result) | on |
 
-The Window section also has **Open AltMaster** and **Reset window size and position** (every window back to 100% and its default place) buttons; the Shortcuts section has **Reset button position** and **Put AltMaster on an action bar**.
+The first page also has the **Reset window size and position** button (every window back to 100% and its default place) and, in the game's Options window, **Open AltMaster**. The Shortcuts page has **Put AltMaster on an action bar** and **Reset button position**.
 
 #### Modules
 Each module can be turned off. A module that is off only hides its information (tabs, tooltip lines, its part of the Character Info window), and its other options are greyed out. AltMaster keeps recording everything, so nothing is missing when the module is turned on again.
@@ -195,7 +209,7 @@ Data is saved per character when you play it:
 | Position on the world map | Login, zone change and every 10 seconds (not inside instances: the last outdoor position is kept) |
 | Profession levels | Login and on skill change |
 | Transmog on/off | When talking to a transmog NPC |
-| Known recipes and profession link | When you open the profession window |
+| Known recipes | When you open the profession window |
 | Class books and gathering blueprints already learned | Login and whenever a spell or recipe is learned |
 | Comprehension skill (untranslated scrolls) | Login and on skill change, with the other skills (General module) |
 | Bags and equipment | Login and on change |

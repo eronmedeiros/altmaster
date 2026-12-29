@@ -262,10 +262,6 @@ function AM:ScanRecipes()
 	prof.categories = categories
 	prof.recipesScanned = time()
 
-	-- Profession link ("|Htrade:GUID:spellID:skillLine|h[Name]|h"), the same one players share in chat.
-	-- The client sometimes returns nil: keep the previous link in that case.
-	local link = C_TradeSkillUI.GetTradeSkillListLink and C_TradeSkillUI.GetTradeSkillListLink()
-	if link then prof.link = link end
 	self:InvalidateRecipeIndex()
 	self:RefreshUI()
 end
@@ -396,6 +392,58 @@ function AM:ScanBank()
 	self:RefreshUI("inventory")
 end
 
+-- GetInventoryItemLink gives a link without the name ("|h[]|h") while the item is not loaded yet, which
+-- is common right after login. The name is filled in here, in the saved data of every character, as
+-- soon as the game has it.
+local NAMELESS = "|h%[%]|h"
+local MAX_NAME_TRIES = 5 -- per link and session: some items may never load
+local nameTries = {}
+local namesPending = false
+
+local function RepairItemLink(item)
+	local name, _, quality = C_Item.GetItemInfo(item.link) -- by link: the name includes "of the Bear" etc.
+	if name and name ~= "" then
+		item.link = item.link:gsub(NAMELESS, function() return "|h[" .. name .. "]|h" end)
+		if quality then
+			item.q = quality
+			item.link = item.link:gsub("^|cnIQ%d+:", "|cnIQ" .. quality .. ":")
+		end
+		return true
+	end
+	local tries = nameTries[item.link] or 0
+	if tries < MAX_NAME_TRIES then
+		nameTries[item.link] = tries + 1
+		namesPending = true
+		if item.id then C_Item.RequestLoadItemDataByID(item.id) end
+	end
+	return false
+end
+
+function AM:RepairEquipmentLinks()
+	namesPending = false
+	local repaired = false
+	for _, c in pairs(AltMasterDB.chars) do
+		for _, item in ipairs(c.equip or {}) do
+			if item.link and item.link:find(NAMELESS) and (nameTries[item.link] or 0) < MAX_NAME_TRIES then
+				repaired = RepairItemLink(item) or repaired
+			end
+		end
+	end
+	if repaired then
+		self:InvalidateItemIndex()
+		self:RefreshUI("inventory")
+	end
+end
+
+AM:On("PLAYER_LOGIN", function()
+	AM:Debounce("equipnames", 2, function() AM:RepairEquipmentLinks() end)
+end)
+AM:On("GET_ITEM_INFO_RECEIVED", function()
+	if namesPending then
+		AM:Debounce("equipnames", 0.5, function() AM:RepairEquipmentLinks() end)
+	end
+end)
+
 function AM:ScanEquipment()
 	local c = self:GetChar()
 	if not c then return end
@@ -415,6 +463,7 @@ function AM:ScanEquipment()
 	end
 	c.equip = list
 	c.equipScanned = time()
+	self:RepairEquipmentLinks()
 	self:InvalidateItemIndex()
 	self:RefreshUI("inventory")
 end
@@ -778,6 +827,7 @@ end)
 -- Guild bank
 ---------------------------------------------------------------------------
 -- AltMasterDB.guilds[key] = { name=, realm=, faction=, money=, numTabs=, scanned=, scannedBy=,
+--   tabard = { style=, background = { r, g, b }, border = { r, g, b }, emblem = { r, g, b } },
 --   tabs = { [i] = { name=, icon=, viewable=, slots=, used=, scanned=, items = { { link=, id=, icon=, q=, n= }, ... } } } }
 -- The bank belongs to the guild, so every character of the guild shows the same data.
 -- Tabs the character cannot view keep what another character recorded.
@@ -804,6 +854,23 @@ local function CurrentGuild()
 	local g = AM:GetGuild(key, true)
 	g.name, g.realm, g.faction = c.guild, c.realm, c.faction
 	return g, c
+end
+
+-- The guild's tabard design. The game only gives the logged-in character's; when it gives none (not
+-- loaded yet, or a guild without a design) the last one is kept.
+function AM:ScanGuildTabard()
+	local g = CurrentGuild()
+	if not g or GetGuildInfo("player") ~= g.name then return end
+	local info = C_GuildInfo and C_GuildInfo.GetGuildTabardInfo and C_GuildInfo.GetGuildTabardInfo("player")
+	if not info or not info.emblemStyle then return end
+	local function RGB(color) return { color.r, color.g, color.b } end
+	g.tabard = { style = info.emblemStyle, background = RGB(info.backgroundColor),
+		border = RGB(info.borderColor), emblem = RGB(info.emblemColor) }
+	self:RefreshUI("guild")
+end
+
+for _, ev in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_GUILD_UPDATE", "GUILDTABARD_UPDATE", "GUILD_ROSTER_UPDATE" }) do
+	AM:On(ev, function() AM:Debounce("guildTabard", 3, function() AM:ScanGuildTabard() end) end)
 end
 
 -- Tab names, icons and which ones this character can view

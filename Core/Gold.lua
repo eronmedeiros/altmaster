@@ -312,17 +312,17 @@ end
 -- transfers=, untracked=, any= }. How much the money changed = net + untracked, plus transfers
 -- when they are not counted in earned and spent.
 function AM.GoldTotals(chars, period)
+	return AM.GoldTotalsList(chars, { period })[1]
+end
+
+local function AddDay(t, day)
+	t.any = true
+	for category, copper in pairs(day.inc) do t.inc[category] = (t.inc[category] or 0) + copper end
+	for category, copper in pairs(day.out) do t.out[category] = (t.out[category] or 0) + copper end
+end
+
+local function SumTotals(t)
 	local countTransfers = AM.GoldTransfersCount()
-	local t = { inc = {}, out = {}, earned = 0, spent = 0, transfers = 0, untracked = 0 }
-	for _, c in ipairs(chars) do
-		for key, day in pairs(c.gold and c.gold.days or {}) do
-			if key >= period.first and key <= period.last then
-				t.any = true
-				for category, copper in pairs(day.inc) do t.inc[category] = (t.inc[category] or 0) + copper end
-				for category, copper in pairs(day.out) do t.out[category] = (t.out[category] or 0) + copper end
-			end
-		end
-	end
 	for _, def in ipairs(AM.GOLD_CATEGORIES) do
 		local inc, out = t.inc[def.key] or 0, t.out[def.key] or 0
 		if def.transfer then
@@ -335,7 +335,28 @@ function AM.GoldTotals(chars, period)
 		end
 	end
 	t.net = t.earned - t.spent
-	return t
+end
+
+-- The totals of each period. periods: oldest first, not overlapping. Reads the history only once,
+-- however many periods there are (the chart has up to 90).
+function AM.GoldTotalsList(chars, periods)
+	local list = {}
+	for i = 1, #periods do
+		list[i] = { inc = {}, out = {}, earned = 0, spent = 0, transfers = 0, untracked = 0 }
+	end
+	for _, c in ipairs(chars) do
+		for key, day in pairs(c.gold and c.gold.days or {}) do
+			-- The first period that ends on this day or later
+			local low, high = 1, #periods + 1
+			while low < high do
+				local middle = math.floor((low + high) / 2)
+				if periods[middle].last < key then low = middle + 1 else high = middle end
+			end
+			if periods[low] and key >= periods[low].first then AddDay(list[low], day) end
+		end
+	end
+	for _, t in ipairs(list) do SumTotals(t) end
+	return list
 end
 
 -- Money at the end of a period; nil when nothing was recorded up to then
