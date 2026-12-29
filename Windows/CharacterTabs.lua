@@ -473,7 +473,7 @@ local function ItemText(itemID)
 	return color and (color.hex .. name .. "|r") or name
 end
 
-local function SetSections(c)
+local function SetSections(f, c)
 	local enabled = AM:ModuleEnabled("inventory")
 	local data = enabled and c.equipSets or nil
 	local title = EQUIPMENT_MANAGER or "Equipment Manager"
@@ -482,23 +482,32 @@ local function SetSections(c)
 			or (AM:IsCurrent(c) and "Being recorded..." or "Log in once to record")
 		return { { title = title, lines = { { "Sets", text } } } }
 	end
-	local lines = {}
+	if #data.sets == 0 then return { { title = title, lines = { { "Sets", "None saved" } } } } end
+	local cards = {}
 	for _, set in ipairs(data.sets) do
+		local selected = f.previewSet == set.name
 		local items = {}
 		for slot = 1, 19 do
-			if set.items[slot] then table.insert(items, ItemText(set.items[slot])) end
+			local id = set.items[slot]
+			if id and id > 1 then table.insert(items, ItemText(id)) end -- 1: slot the set leaves alone
 		end
-		local value = set.equipped and "|cff20ff20Equipped|r" or string.format("%d items", set.numItems or #items)
-		if set.numLost then value = string.format("|cffff2020%d missing|r", set.numLost) end
-		table.insert(lines, {
-			string.format("|T%s:16:16:0:0|t %s", set.icon or 134400, set.name),
-			value,
-			tip = { tooltip = set.name, tooltip2 = #items > 0 and table.concat(items, "\n") or "No items",
-				tooltip3 = set.numLost and string.format("%d items are not in this character's bags or bank.", set.numLost) or nil },
+		table.insert(cards, {
+			name = set.name,
+			icon = set.icon or 134400,
+			equipped = set.equipped,
+			selected = selected,
+			items = #items > 0 and table.concat(items, "\n") or "No items",
+			missing = set.numLost and string.format("%d items are not in this character's bags or bank.", set.numLost) or nil,
+			hint = selected and "Click: back to the gear being worn" or "Click: show this set in the window",
+			-- Only shown (Windows/CharacterWindow.lua, ShownGear): nothing is equipped
+			onClick = function()
+				PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+				f.previewSet = not selected and set.name or nil
+				AM:CharacterWindowRefresh(f)
+			end,
 		})
 	end
-	if #lines == 0 then lines[1] = { "Sets", "None saved" } end
-	return { { title = title, lines = lines } }
+	return { { cards = cards } }
 end
 
 local SIDEBARS = {
@@ -692,7 +701,7 @@ function AM.RefreshCharacterTab(f, c, FillStats)
 	if not listMode then
 		for _, tab in ipairs(f.SidebarTabs) do tab:SetChecked(tab.amKey == f.sidebar) end
 		SetSidebarIcons(f, c)
-		FillStats(f.Stats.Content, f.sidebar == "sets" and SetSections(c) or StatSections(c))
+		FillStats(f.Stats.Content, f.sidebar == "sets" and SetSections(f, c) or StatSections(c))
 		return
 	end
 

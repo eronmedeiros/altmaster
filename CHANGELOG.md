@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.1.0 - 2026-12-29
+
+- **Character Info window**: new option **3D model of other characters** (Settings > Appearance, off by default), which shows a 3D model of the characters that are not logged in, with their race and the gear they are wearing (not their own face and hair: Blizzard has no addon API to draw those). It works for characters of the same sex as the one you are logged in with; for the others, the window says so. A yellow **i** next to the model reminds that it is a generic one.
+- **Character Info window**: the mouse wheel zooms the 3D model, and right-drag moves it up or down.
+- **Character Info window**: click an equipment set in the Equipment Manager list to see it on the gear slots and the 3D model (nothing is equipped). Click it again to go back to the worn gear. The list now looks like the game's, with large icons and name cards.
+- Fixed the background of the **Character Info window**, which was too high and left a black band at the bottom, and the one of the right side, which left a gray band.
+
 ## 2.0.0 - 2026-12-29
 
 The whole interface was redone. Your recorded characters and settings are kept.

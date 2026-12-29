@@ -99,6 +99,7 @@ local DEFAULTS = {
 		tabPosition = "right",       -- main window: tabs on the "right", "left" (icons) or "bottom" (text)
 		talentIcon = true,           -- Characters tab: tree icon in the Talents column
 		legacyIcon = true,           -- Characters tab: shield icon in the Legacy column
+		genericModels = false,       -- Character Info window: generic 3D model of the characters not logged in
 		charIcon = "class",          -- icon of the characters in the tabs: "class", "race" or "spec"
 		lockWindow = false,          -- main window: locked where the player left it (no moving, no resizing)
 		tooltipOwners = true,        -- item tooltips: count on each alt

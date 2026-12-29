@@ -148,17 +148,91 @@ local function CreateLine(parent, index)
 	return f
 end
 
+-- The game's equipment set button (GearSetButtonTemplate): a large icon and a card with the name,
+-- which is red when items are missing, and a tick on the set being worn
+local function CreateCard(parent)
+	local b = CreateFrame("Button", nil, parent)
+	b:SetSize(193, 44)
+	local function Bar(atlas, r, g, bl, a)
+		local t = b:CreateTexture(nil, "BACKGROUND")
+		t:SetPoint("TOPLEFT", 42, 0)
+		SetAtlasOr(t, atlas, false, function() t:SetColorTexture(r, g, bl, a) end)
+		t:SetSize(152, 49)
+		return t
+	end
+	Bar("UI-Character-Info-OutfitCard", 0.15, 0.12, 0.08, 0.8)
+	b.Hover = Bar("UI-Character-Info-OutfitCard-Hover", 1, 1, 1, 0.1)
+	b.Hover:SetDrawLayer("BACKGROUND", 1)
+	b.Hover:Hide()
+	b.Selected = Bar("UI-Character-Info-OutfitCard-Selected", 1, 0.82, 0, 0.2)
+	b.Selected:SetDrawLayer("BACKGROUND", 2)
+	b.Check = b:CreateTexture(nil, "BORDER")
+	b.Check:SetPoint("RIGHT", -13, 0)
+	SetAtlasOr(b.Check, "UI-Character-Info-Icon-Tick", true, function(t)
+		t:SetSize(16, 16)
+		t:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+	end)
+	b.Icon = b:CreateTexture(nil, "ARTWORK", nil, -1)
+	b.Icon:SetSize(36, 36)
+	b.Icon:SetPoint("LEFT", 4, 0)
+	local frame = b:CreateTexture(nil, "ARTWORK", nil, 0)
+	frame:SetPoint("CENTER", b.Icon)
+	if not SetAtlasOr(frame, "UI-Character-Info-OutfitIcon-Frame", true) then frame:Hide() end
+	b.Name = b:CreateFontString(nil, "ARTWORK", "GameFontNormalLeft")
+	b.Name:SetSize(106, 38)
+	b.Name:SetPoint("LEFT", 55, 0)
+	b:SetScript("OnEnter", function(self)
+		self.Hover:Show()
+		local card = self.card
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetText(card.name, 1, 1, 1)
+		GameTooltip:AddLine(card.items, nil, nil, nil, true)
+		if card.missing then GameTooltip:AddLine(card.missing, 1, 0.13, 0.13, true) end
+		GameTooltip:AddLine(card.hint, 0.6, 0.8, 1, true)
+		GameTooltip:Show()
+	end)
+	b:SetScript("OnLeave", function(self)
+		self.Hover:Hide()
+		GameTooltip_Hide()
+	end)
+	b:SetScript("OnClick", function(self)
+		self.card.onClick()
+		if self:IsVisible() and self:IsMouseOver() then self:GetScript("OnEnter")(self) end -- the tooltip changed
+	end)
+	return b
+end
+
+local function FillCard(b, card)
+	b.card = card
+	b.Icon:SetTexture(card.icon)
+	b.Name:SetText(card.name)
+	b.Name:SetTextColor((card.missing and RED_FONT_COLOR or NORMAL_FONT_COLOR):GetRGB())
+	b.Check:SetShown(card.equipped == true)
+	b.Selected:SetShown(card.selected == true)
+end
+
 -- sections: { { title = "...", lines = { { label, value, tip = { tooltip=, tooltip2=, tooltip3= } }, ... } }, ... }
+-- or, for the equipment sets, { cards = { { name=, icon=, equipped=, selected=, items=, missing=, hint=, onClick= }, ... } }
 -- Returns the height used (the pane scrolls when it is taller than the window).
 local function FillStats(pane, sections)
 	pane.categories = pane.categories or {}
 	pane.lines = pane.lines or {}
 	for _, c in ipairs(pane.categories) do c:Hide() end
 	for _, l in ipairs(pane.lines) do l:Hide() end
+	pane.cards = pane.cards or {}
+	for i = #(sections[1] and sections[1].cards or {}) + 1, #pane.cards do pane.cards[i]:Hide() end
 
 	-- Like the game's list: no space between the sections
 	local y, nCat, nLine = 0, 0, 0
-	for _, section in ipairs(sections) do
+	for i, card in ipairs(sections[1] and sections[1].cards or {}) do
+		local b = pane.cards[i] or CreateCard(pane)
+		pane.cards[i] = b
+		FillCard(b, card)
+		b:SetPoint("TOPLEFT", 0, y)
+		b:Show()
+		y = y - 46
+	end
+	for _, section in ipairs(sections[1] and sections[1].cards and {} or sections) do
 		nCat = nCat + 1
 		local cat = pane.categories[nCat] or CreateCategory(pane)
 		pane.categories[nCat] = cat
@@ -203,30 +277,235 @@ end
 ---------------------------------------------------------------------------
 -- Model
 ---------------------------------------------------------------------------
--- Gear shown in the window: none while the Inventory module is off
-local function ShownGear(c)
-	return AM:ModuleEnabled("inventory") and c.equip or {}
-end
-
--- The logged-in character is shown as it is. Other characters: their race and sex,
--- dressed in their saved gear (the game keeps no record of their face, hair or skin).
-local function UpdateModel(frame, c)
-	local model = frame.Model
-	local current = AM:IsCurrent(c)
-	local ok = pcall(model.SetUnit, model, "player")
-	if ok and not current then
-		local gender = c.sex and (c.sex - 2) or 0 -- UnitSex: 2 male, 3 female
-		ok = c.raceID ~= nil and pcall(model.SetCustomRace, model, c.raceID, gender)
-		if ok then
-			pcall(model.Undress, model)
-			for _, item in ipairs(ShownGear(c)) do
-				if item.link then pcall(model.TryOn, model, item.link) end
-			end
+-- The recorded item with this ID (its link has the enchants), or a plain one
+local function FindItem(c, slot, itemID)
+	local found
+	for _, src in ipairs({ "equip", "bags", "bank" }) do
+		for _, item in ipairs(c[src] or {}) do
+			if item.id == itemID and item.link and (not found or src == "equip" and item.slot == slot) then found = item end
 		end
 	end
-	model:SetShown(ok and true or false)
+	if found then return { slot = slot, id = itemID, link = found.link, icon = found.icon, q = found.q } end
+	local _, link, quality, icon = AM.ItemInfo(itemID)
+	return { slot = slot, id = itemID, link = link or ("item:" .. itemID), icon = icon, q = quality }
+end
+
+-- Gear shown in the window: none while the Inventory module is off. In the Equipment Manager list,
+-- the set that was clicked (second result: true); otherwise what the character wears.
+local function ShownGear(frame, c)
+	if not AM:ModuleEnabled("inventory") then return {}, false end
+	local set
+	if frame.sidebar == "sets" and frame.previewSet then
+		for _, s in ipairs(c.equipSets and c.equipSets.sets or {}) do
+			if s.name == frame.previewSet then set = s end
+		end
+	end
+	if not set then return c.equip or {}, false end
+	local worn, gear = {}, {}
+	for _, item in ipairs(c.equip or {}) do worn[item.slot or 0] = item end
+	for slot = 1, 19 do
+		local itemID = set.items[slot]
+		if itemID and itemID > 1 then
+			table.insert(gear, FindItem(c, slot, itemID))
+		elseif worn[slot] and (not set.ignored or set.ignored[slot]) then
+			-- The set leaves this slot as it is (sets recorded before 2.1 do not say which ones)
+			table.insert(gear, worn[slot])
+		end
+	end
+	return gear, true
+end
+
+-- The logged-in character is shown as it is. The others are drawn from it with another race, dressed
+-- in their saved gear.
+-- This is the only way the client draws a whole player: models made from a display ID (which would
+-- have the right sex) come out white, without textures. So it only works for characters of the
+-- logged-in one's sex, and with default face and hair (those of the logged-in one for its race).
+local MODEL_FOV = 0.8
+local MODEL_HEIGHT, MODEL_WIDTH = 0.88, 0.85 -- most of the area the model takes, without zoom
+local MODEL_FEET = 0.14 -- where the feet are, from the bottom: just above the weapon slots
+local MODEL_MAX_ZOOM = 3
+
+-- The models of overlapping windows share one depth buffer: a model hidden behind the front window
+-- still cuts holes in the front one's. The near clip distance sets where a scene's depths fall, so
+-- each window gets half of the one in front of it: all of its model is then behind that one's.
+-- The first one is close to the camera: what is nearer than it is cut off (a tauren's muzzle).
+local NEAR_CLIP = 0.1 -- of the camera's distance
+local modelViews = {}
+
+-- Raise() changes the raised level, not the one of GetFrameLevel
+local function WindowLevel(window)
+	return window.GetRaisedFrameLevel and window:GetRaisedFrameLevel() or window:GetFrameLevel()
+end
+
+local function SortDepths()
+	local shown = {}
+	for _, view in ipairs(modelViews) do
+		if view:IsVisible() then
+			view.level = WindowLevel(view.window)
+			table.insert(shown, view)
+		end
+	end
+	table.sort(shown, function(a, b) return a.level > b.level end)
+	for i, view in ipairs(shown) do view:SetCameraNearClip(view.distance * NEAR_CLIP * 0.5 ^ (i - 1)) end
+end
+
+local function CreateModel(parent, window)
+	local view = CreateFrame("ModelScene", nil, parent)
+	view:SetAllPoints()
+	view:SetCameraOrientationByYawPitchRoll(math.pi, 0, 0)
+	view:SetCameraFieldOfView(MODEL_FOV)
+	view:SetCameraFarClip(1000)
+	if view.SetAllowOverlappedModels then view:SetAllowOverlappedModels(true) end
+	view.window, view.distance = window, 5
+	table.insert(modelViews, view)
+	local actor = view:CreateActor(nil, "ModelSceneActorTemplate")
+	view.actor = actor
+
+	local box -- the model's size: bottom, top, front, width
+	local zoom, lift = 1, 0 -- lift: how far the view was dragged up or down
+
+	-- Zooming narrows the field of view. The camera itself stays: SortDepths counts on its distance
+	local function PlaceCamera()
+		if not box then return end
+		local w, h = view:GetSize()
+		if w <= 0 or h <= 0 then w, h = 1, 1 end
+		-- The field of view is measured on the diagonal
+		local perUnit = 2 * math.tan(MODEL_FOV / 2) / math.sqrt(w * w + h * h)
+		local height = box.top - box.bottom
+		view.distance = math.max(height / (h * perUnit * MODEL_HEIGHT), box.width / (w * perUnit * MODEL_WIDTH))
+			+ math.max(0, box.front) / 2
+		local whole = box.bottom + (0.5 - MODEL_FEET) * h * perUnit * view.distance
+		-- Towards the chest and head while zooming in
+		local near = (1 - 1 / zoom) / (1 - 1 / MODEL_MAX_ZOOM)
+		local z = whole + (box.bottom + height * 0.7 - whole) * near + lift
+		view:SetCameraFieldOfView(2 * math.atan(math.tan(MODEL_FOV / 2) / zoom))
+		view:SetCameraPosition(view.distance, 0, math.max(box.bottom, math.min(box.top, z)))
+		SortDepths()
+	end
+
+	-- Measures the model, so that all of it fits: a tauren is much larger than a gnome
+	local function FitCamera()
+		local x1, y1, z1, x2, y2, z2 = actor:GetActiveBoundingBox()
+		if type(x1) == "table" then
+			x1, y1, z1, x2, y2, z2 = x1.x, x1.y, x1.z, y1.x, y1.y, y1.z
+		end
+		if not z2 then y1, z1, x2, y2, z2 = -0.5, 0, 0.5, 0.5, 2.1 end
+		box = { bottom = z1, top = z2, front = x2, width = y2 - y1 }
+		PlaceCamera()
+	end
+
+	-- The gear goes on once the body is loaded, and the model is shown once it is dressed
+	local function Step(self, elapsed)
+		self.waited = self.waited + elapsed
+		if self.waited < 0.2 or (not (actor:IsLoaded() and actor:IsGeoReady()) and self.waited < 3) then return end
+		self.waited = 0
+		if not self.dressed then
+			self.dressed = true
+			if self.links then -- the logged-in character already wears its gear
+				actor:Undress()
+				for _, link in ipairs(self.links) do pcall(actor.TryOn, actor, link) end
+			end
+		else
+			self:SetScript("OnUpdate", nil)
+			FitCamera()
+			actor:SetAlpha(1)
+		end
+	end
+
+	-- preview: the gear is not what the character wears. Returns false if the client cannot draw it
+	function view:SetChar(c, gear, preview)
+		-- The model holds either the melee weapons or the ranged one, whichever goes on last: the
+		-- ranged one for hunters, the melee ones for the others
+		local links, bySlot = {}, {}
+		for _, item in ipairs(gear) do bySlot[item.slot or 0] = item.link end
+		local ranged = bySlot[INVSLOT_RANGED] and (c.class == "HUNTER" or not bySlot[INVSLOT_MAINHAND])
+		for _, item in ipairs(gear) do
+			local skip = item.slot == INVSLOT_RANGED and not ranged
+				or ranged and (item.slot == INVSLOT_MAINHAND or item.slot == INVSLOT_OFFHAND)
+			if item.link and not skip then table.insert(links, item.link) end
+		end
+		local current = AM:IsCurrent(c)
+		local key = c.guid .. table.concat(links)
+		if key == self.key and not current then return true end -- already drawn
+		self.key = nil
+		self:SetScript("OnUpdate", nil)
+		if not actor:SetModelByUnit("player", false, true, false, true, false, not current and c.raceID or nil) then return false end
+		self.key, self.links, self.dressed, self.waited = key, (preview or not current) and links or nil, false, 0
+		if self.guid ~= c.guid then
+			self.guid = c.guid
+			zoom, lift = 1, 0
+		end
+		actor:SetAlpha(0)
+		actor:SetYaw(0)
+		self:SetScript("OnUpdate", Step)
+		return true
+	end
+
+	-- Left-drag turns the model, right-drag moves it up or down, the mouse wheel zooms
+	view:EnableMouse(true)
+	view:EnableMouseWheel(true)
+	local dragButton, dragX, dragY
+	view:SetScript("OnMouseDown", function(_, button)
+		dragButton = button
+		dragX, dragY = GetCursorPosition()
+	end)
+	view:SetScript("OnMouseUp", function() dragButton = nil end)
+	view:SetScript("OnHide", function() dragButton = nil end)
+	view:SetScript("OnMouseWheel", function(_, delta)
+		zoom = math.max(1, math.min(MODEL_MAX_ZOOM, zoom * 1.15 ^ delta))
+		if zoom == 1 then lift = 0 end -- the whole model again
+		PlaceCamera()
+	end)
+	local turner = CreateFrame("Frame", nil, view)
+	turner:SetScript("OnShow", SortDepths)
+	turner:SetScript("OnUpdate", function()
+		if view.level ~= WindowLevel(window) then SortDepths() end -- a window came to the front
+		if not dragButton then return end
+		local x, y = GetCursorPosition()
+		if dragButton == "LeftButton" then
+			actor:SetYaw((actor:GetYaw() or 0) + (x - dragX) * 0.02)
+		elseif dragButton == "RightButton" and box then
+			local limit = (box.top - box.bottom) / 2
+			lift = math.max(-limit, math.min(limit, lift - (y - dragY) * 0.008 / zoom))
+			PlaceCamera()
+		end
+		dragX, dragY = x, y
+	end)
+	return view
+end
+
+local function UpdateModel(frame, c, gear, preview)
+	local ok = false
+	local sex = c.sex == 2 and "male" or c.sex == 3 and "female"
+	local sameSex = c.sex == UnitSex("player")
+	-- The generic models of the other characters are an option, off by default
+	if not AM:IsCurrent(c) and not AltMasterDB.settings.genericModels then
+		if frame.Model then frame.Model:Hide() end
+		frame.ModelInfo:Hide()
+		frame.NoModel:SetText("The 3D model of other characters is turned off.\n\nTo see it, check \"3D model of other characters\" in Settings > Appearance.\n\n"
+			.. "It is a generic model, with the recorded race and gear but not the real face, hair and skin: Blizzard has no addon API to draw those for a character that is not logged in."
+			.. (sex and not sameSex and "\n\nFor the same reason, this one also needs you to be logged in with a " .. sex .. " character." or ""))
+		frame.NoModel:Show()
+		return
+	end
+	if AM:IsCurrent(c) or (c.raceID and c.sex and sameSex) then
+		if frame.Model == nil then
+			local created, view = pcall(CreateModel, frame.Scene, frame)
+			frame.Model = created and view or false
+		end
+		if frame.Model then
+			local called, drawn = pcall(frame.Model.SetChar, frame.Model, c, gear, preview)
+			ok = called and drawn
+		end
+	end
+	if frame.Model then frame.Model:SetShown(ok) end
+	frame.ModelInfo:SetShown(ok and not AM:IsCurrent(c))
 	frame.NoModel:SetShown(not ok)
-	if ok then model:SetFacing(0) end
+	if not ok then
+		frame.NoModel:SetText(sex and not sameSex
+			and "Blizzard's addon API can only draw this character while you are logged in with a " .. sex .. " character."
+			or "The game cannot draw this character.")
+	end
 end
 
 ---------------------------------------------------------------------------
@@ -289,28 +568,19 @@ local function CreateCharacterWindow()
 	scene.BotRight = scene:CreateTexture(nil, "BACKGROUND")
 	scene.BotRight:SetSize(80, 130)
 	scene.BotRight:SetPoint("BOTTOMRIGHT")
+	-- The game's crop of the four images: the rest of them is an empty border
+	scene.TopLeft:SetTexCoord(0.171875, 1, 0.0392156862745098, 1)
+	scene.TopRight:SetTexCoord(0, 0.296875, 0.0392156862745098, 1)
+	scene.BotLeft:SetTexCoord(0.171875, 1, 0, 0.62)
+	scene.BotRight:SetTexCoord(0, 0.296875, 0, 0.62)
 	scene.Overlay = scene:CreateTexture(nil, "BORDER")
 	scene.Overlay:SetAllPoints()
 	if not SetAtlasOr(scene.Overlay, "UI-Character-Info-RaceBG-Overlay", false) then scene.Overlay:Hide() end
 
-	local model = CreateFrame("DressUpModel", nil, scene)
-	model:SetAllPoints()
-	model:EnableMouse(true)
-	-- Drag to turn the model
-	model:SetScript("OnMouseDown", function(self) self.amDragX = GetCursorPosition() end)
-	model:SetScript("OnMouseUp", function(self) self.amDragX = nil end)
-	model:SetScript("OnUpdate", function(self)
-		if not self.amDragX then return end
-		local x = GetCursorPosition()
-		self:SetFacing((self:GetFacing() or 0) + (x - self.amDragX) * 0.02)
-		self.amDragX = x
-	end)
-	f.Model = model
-
 	f.NoModel = scene:CreateFontString(nil, "ARTWORK", "GameFontDisable")
 	f.NoModel:SetPoint("CENTER", 0, 20)
-	f.NoModel:SetWidth(200)
-	f.NoModel:SetText("The 3D model is only available\nfor the logged-in character.")
+	f.NoModel:SetWidth(230)
+	f.NoModel:SetWordWrap(true)
 	f.NoModel:Hide()
 
 	-- Gear slots, above the model
@@ -335,6 +605,28 @@ local function CreateCharacterWindow()
 	Column(LEFT_SLOTS, "TOPLEFT", 24)
 	Column(RIGHT_SLOTS, "TOPRIGHT", -20)
 
+	-- The game's yellow "i", left of the gloves: why the model is not the character's real look
+	local info = CreateFrame("Frame", nil, items)
+	info:SetSize(24, 24)
+	info:SetPoint("TOPRIGHT", left, "TOPRIGHT", -20 - f.slots[#f.slots]:GetWidth() - 8, -60)
+	info:EnableMouse(true)
+	local letter = info:CreateTexture(nil, "ARTWORK")
+	letter:SetPoint("CENTER")
+	letter:SetSize(40, 40) -- the texture has a wide empty border
+	letter:SetTexture("Interface\\common\\help-i")
+	info:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:AddLine("Generic model")
+		GameTooltip:AddLine("This is not the character's exact look. The race and the gear are the recorded ones; the face, hair and skin are not.", 1, 1, 1, true)
+		GameTooltip:AddLine("Blizzard has no addon API to draw a character that is not logged in as it really looks.", 1, 1, 1, true)
+		GameTooltip:AddLine(" ")
+		GameTooltip:AddLine("Drag: turn  ·  Right-drag: move up or down  ·  Mouse wheel: zoom", 0.6, 0.8, 1, true)
+		GameTooltip:Show()
+	end)
+	info:SetScript("OnLeave", GameTooltip_Hide)
+	info:Hide()
+	f.ModelInfo = info
+
 	local rangedShown = true
 	local okRanged, shown = pcall(C_PaperDollInfo.IsRangedSlotShown)
 	if okRanged then rangedShown = shown and true or false end
@@ -358,9 +650,8 @@ local function CreateCharacterWindow()
 	right:SetPoint("TOPLEFT", left, "TOPRIGHT")
 	right:SetPoint("BOTTOMLEFT", left, "BOTTOMRIGHT")
 	right.Background = right:CreateTexture(nil, "BACKGROUND")
-	right.Background:SetPoint("TOPLEFT")
-	SetAtlasOr(right.Background, "UI-Character-Info-Stat-BG", true, function(t)
-		t:SetAllPoints()
+	right.Background:SetAllPoints() -- stretched over the whole pane, like the game's
+	SetAtlasOr(right.Background, "UI-Character-Info-Stat-BG", false, function(t)
 		t:SetColorTexture(0.08, 0.07, 0.06, 0.95)
 	end)
 	right.Stone = right:CreateTexture(nil, "ARTWORK")
@@ -454,6 +745,7 @@ function AM:ShowCharacterWindow(char)
 	frame = free or CreateCharacterWindow()
 	frame.modelKey = nil
 	frame.char = char
+	frame.previewSet = nil
 	frame:ClearAllPoints()
 	if last then
 		frame:SetPoint("TOPLEFT", last, "TOPLEFT", 40, -40)
@@ -496,7 +788,9 @@ function AM:CharacterWindowRefresh(frame)
 	frame.Strip.Level:SetText(LevelText(c))
 	frame.RightPane.Name:SetText(AM.ColoredName(c))
 	local classBG = frame.Stats.ClassBackground
-	classBG:SetShown(c.class ~= nil and SetAtlasOr(classBG, string.format("UI-Character-Info-%s-BG", c.class), true))
+	-- Like the game, not behind the equipment sets
+	local setList = frame.mode == "character" and frame.sidebar == "sets"
+	classBG:SetShown(not setList and c.class ~= nil and SetAtlasOr(classBG, string.format("UI-Character-Info-%s-BG", c.class), true))
 
 	-- Race background
 	local raceFile = c.raceFile or "Human"
@@ -510,7 +804,8 @@ function AM:CharacterWindowRefresh(frame)
 
 	-- Gear
 	local bySlot = {}
-	for _, item in ipairs(ShownGear(c)) do
+	local gear, preview = ShownGear(frame, c)
+	for _, item in ipairs(gear) do
 		if item.slot then bySlot[item.slot] = item end
 	end
 	local key = {}
@@ -521,10 +816,10 @@ function AM:CharacterWindowRefresh(frame)
 	end
 
 	-- The model is rebuilt only when the character or its gear changes (keeps the rotation)
-	key = c.guid .. table.concat(key, ";")
+	key = c.guid .. tostring(AltMasterDB.settings.genericModels) .. table.concat(key, ";")
 	if frame.modelKey ~= key then
 		frame.modelKey = key
-		UpdateModel(frame, c)
+		UpdateModel(frame, c, gear, preview)
 	end
 
 	-- Side tabs (Windows/CharacterTabs.lua): the recorded stats or equipment sets, or another tab's list

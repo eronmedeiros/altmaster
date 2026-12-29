@@ -6,7 +6,8 @@
 --   c.pvp        = { scanned=, rank=, title=, earned=, threshold=, maxRank=, season=, kills=, dishonorable= }
 --   c.statistics = { scanned=, cats = { { name=, child=, rows = { { name, value } } } } }
 --   c.stats      = { scanned=, cats = { { name=, lines = { { label=, value=, tooltip=, tooltip2= } } } } }
---   c.equipSets  = { scanned=, sets = { { name=, icon=, equipped=, numItems=, numLost=, items = { [slot] = itemID } } } }
+--   c.equipSets  = { scanned=, sets = { { name=, icon=, equipped=, numItems=, numLost=, items = { [slot] = itemID },
+--                   ignored = { [slot] = true } } } } -- ignored: slots the set leaves as they are
 -- Part of the General module. The lists follow the game's own windows (Forever "Camelot"
 -- ReputationFrame, SkillsFrame, TokenFrame, PVPRankFrame and StatisticsFrame).
 local _, AM = ...
@@ -355,11 +356,18 @@ function AM:ScanEquipmentSets()
 			local okItems, ids = pcall(C_EquipmentSet.GetItemIDs, setID or id)
 			if okItems and type(ids) == "table" then
 				for slot, itemID in pairs(ids) do
-					if type(itemID) == "number" and itemID > 0 then items[slot] = itemID end
+					-- 0: empty slot, 1: ignored slot
+					if type(itemID) == "number" and itemID > 1 then items[slot] = itemID end
 				end
 			end
+			local ignored
+			local okIgnored, slots = pcall(C_EquipmentSet.GetIgnoredSlots, setID or id)
+			if okIgnored and type(slots) == "table" then
+				ignored = {}
+				for slot, isIgnored in pairs(slots) do ignored[slot] = isIgnored or nil end
+			end
 			table.insert(sets, { name = name, icon = icon, equipped = equipped or nil, numItems = numItems,
-				numLost = (numLost or 0) > 0 and numLost or nil, items = items })
+				numLost = (numLost or 0) > 0 and numLost or nil, items = items, ignored = ignored })
 		end
 	end
 	self:GetChar().equipSets = { scanned = time(), sets = sets }
