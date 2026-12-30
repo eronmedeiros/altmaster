@@ -1,4 +1,5 @@
--- AltMaster: "Characters" tab (experience and rested XP)
+-- AltMaster: "Characters" tab (location, gold, mail, talents, Legacy, last login). Experience and
+-- rested XP are in the Rest & Buffs tab (UI/Rest.lua).
 local _, AM = ...
 
 local ICON_W = 29
@@ -184,10 +185,38 @@ local function CreateReadOnlyCheck(row)
 	return f
 end
 
-local function RestTime(e)
-	local r = e.rest
-	if r.maxLevel or r.noData then return nil end
-	return r.timeToFull
+-- Resting (inn or city)
+local REST_ICON = "|TInterface\\CharacterFrame\\UI-StateIcon:16:16:0:0:64:64:0:32:0:32|t"
+
+-- Location cell: click opens the world map where the character was last seen
+local function CreateLocationCell(row)
+	local b = CreateFrame("Button", nil, row)
+	b:SetHeight(22)
+	b.text = AM.CreateText(b, "GameFontHighlight", "LEFT")
+	b.text:SetAllPoints()
+	local hl = b:CreateTexture(nil, "HIGHLIGHT")
+	hl:SetAllPoints()
+	hl:SetColorTexture(1, 1, 1, 0.08)
+	function b:SetChar(c, resting)
+		self.char = c
+		local zone = c.zone or "?"
+		self.text:SetText(resting and (REST_ICON .. " " .. zone) or ("|cffb0b0b0" .. zone .. "|r"))
+	end
+	b:SetScript("OnClick", function(self) AM:ShowOnMap(self.char) end)
+	b:SetScript("OnEnter", function(self)
+		local c = self.char
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:AddLine(c.zone or "?")
+		if c.subZone and c.subZone ~= "" and c.subZone ~= c.zone then GameTooltip:AddLine(c.subZone, 1, 1, 1) end
+		if c.mapPos then
+			GameTooltip:AddLine("Click: show this character on the world map", 0.7, 0.7, 0.7)
+		else
+			GameTooltip:AddLine("No place on the map recorded yet: log in once with this character, outside instances.", 0.7, 0.7, 0.7, true)
+		end
+		GameTooltip:Show()
+	end)
+	b:SetScript("OnLeave", GameTooltip_Hide)
+	return b
 end
 
 local COLS = {
@@ -197,19 +226,9 @@ local COLS = {
 		layout = AM.LayoutNameCell },
 	{ key = "level", label = "Lvl", width = 34, minWidth = 28, justify = "CENTER", descFirst = true,
 		value = function(e) return e.char.level end },
-	{ key = "xp", label = "Experience", shown = Option("experience"), width = 105, minWidth = 50, descFirst = true,
-		value = function(e)
-			local c = e.char
-			if e.rest.maxLevel then return math.huge end
-			if not c.xpMax or c.xpMax <= 0 then return nil end
-			return (c.level or 0) + (c.xp or 0) / c.xpMax
-		end,
-		create = function(row) return AM.CreateXPBar(row, 100, 16) end,
-		layout = function(bar, width) bar:SetWidth(math.max(20, width - 10)) end },
-	{ key = "rested", label = "Rested", shown = Option("experience"), width = 90, justify = "CENTER", descFirst = true,
-		value = function(e) return (e.rest.maxLevel or e.rest.noData) and nil or e.rest.levelPct end },
-	{ key = "fullIn", label = "Full in", shown = Option("experience"), width = 85, justify = "CENTER", value = RestTime },
-	{ key = "zone", label = "Location", shown = Option("location"), width = 105, value = function(e) return e.char.zone end },
+	{ key = "zone", label = "Location", shown = Option("location"), width = 105, value = function(e) return e.char.zone end,
+		create = CreateLocationCell,
+		layout = function(cell, width) cell:SetWidth(math.max(20, width - 6)) end },
 	{ key = "gold", label = "Gold", shown = Option("gold"), width = 120, justify = "RIGHT", descFirst = true,
 		value = function(e) return e.char.money or 0 end },
 	-- Mail: dot colored by the letter that expires first, and the letter count
@@ -246,27 +265,14 @@ local COLS = {
 		value = function(e) return AM:IsCurrent(e.char) and math.huge or (e.char.lastSeen or 0) end },
 }
 
--- Equal values: closest to fully rested first, then level, then name
+-- Equal values: level, then name
 local function TieBreak(a, b)
-	local ta, tb = RestTime(a) or math.huge, RestTime(b) or math.huge
-	if ta ~= tb then return ta < tb end
 	if (a.char.level or 0) ~= (b.char.level or 0) then return (a.char.level or 0) > (b.char.level or 0) end
 	return (a.char.name or "") < (b.char.name or "")
 end
 
-local REST_ICON = "|TInterface\\CharacterFrame\\UI-StateIcon:16:16:0:0:64:64:0:32:0:32|t"
-
-local function ShowTooltip(row)
-	local c, r = row.char, row.rest
-	GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
-	GameTooltip:AddLine(AM.ColoredName(c))
-	GameTooltip:AddLine(string.format("Level %d %s %s", c.level or 0, c.race or "", c.className or ""), 1, 1, 1)
-	if c.guild then
-		GameTooltip:AddLine("<" .. c.guild .. ">" .. (c.guildRank and ("  |cffb0b0b0" .. c.guildRank .. "|r") or ""), 0.25, 1, 0.25)
-	end
-	GameTooltip:AddLine((c.realm or "") .. (c.faction and (" · " .. c.faction) or ""), 0.6, 0.6, 0.6)
-	GameTooltip:AddLine(" ")
-
+-- Experience and rested XP in a tooltip (also the Rest & Buffs tab, UI/Rest.lua)
+function AM.AddRestLines(c, r)
 	if r.maxLevel then
 		GameTooltip:AddLine("Max level - no rested XP.", 0.6, 0.6, 0.6)
 	elseif r.noData then
@@ -291,6 +297,20 @@ local function ShowTooltip(row)
 			GameTooltip:AddLine("XP gain disabled.", 1, 0.2, 0.2)
 		end
 	end
+end
+
+local function ShowTooltip(row)
+	local c, r = row.char, row.rest
+	GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+	GameTooltip:AddLine(AM.ColoredName(c))
+	GameTooltip:AddLine(string.format("Level %d %s %s", c.level or 0, c.race or "", c.className or ""), 1, 1, 1)
+	if c.guild then
+		GameTooltip:AddLine("<" .. c.guild .. ">" .. (c.guildRank and ("  |cffb0b0b0" .. c.guildRank .. "|r") or ""), 0.25, 1, 0.25)
+	end
+	GameTooltip:AddLine((c.realm or "") .. (c.faction and (" · " .. c.faction) or ""), 0.6, 0.6, 0.6)
+	GameTooltip:AddLine(" ")
+
+	AM.AddRestLines(c, r)
 	GameTooltip:AddLine(" ")
 	GameTooltip:AddDoubleLine("Gold", AM.FormatGoldCompact(c.money), 1, 0.82, 0, 1, 1, 1)
 	if c.zone then
@@ -351,26 +371,7 @@ local function FillRow(row, entry)
 	AM.FillNameCell(cells.name, c)
 	cells.level:SetText(c.level or "?")
 
-	if r.maxLevel or r.noData then
-		cells.xp:SetXP(0, 0, 0)
-		cells.xp.text:SetText(r.maxLevel and "Max level" or "No data")
-		cells.rested:SetText("|cff808080-|r")
-		cells.fullIn:SetText("|cff808080-|r")
-	else
-		cells.xp:SetXP(c.xp or 0, c.xpMax, r.rested)
-		cells.xp.text:SetFormattedText("%.0f%%", 100 * (c.xp or 0) / c.xpMax)
-		local pct = r.levelPct * 100
-		local color = r.full and "|cff20ff20" or (pct >= 100 and "|cff66ccff" or "|cffffffff")
-		cells.rested:SetText(string.format("%s%.0f%%|r |cff808080/ 150%%|r", color, pct))
-		if r.full then
-			cells.fullIn:SetText("|cff20ff20Fully rested|r")
-		else
-			cells.fullIn:SetText((r.resting and "|cffffffff" or "|cffff8040") .. AM.FormatDuration(r.timeToFull) .. "|r")
-		end
-	end
-
-	local zone = c.zone or "?"
-	cells.zone:SetText(r.resting and (REST_ICON .. " " .. zone) or ("|cffb0b0b0" .. zone .. "|r"))
+	cells.zone:SetChar(c, r.resting)
 	cells.gold:SetText(AM.FormatGoldAt("characters", c.money))
 	cells.lastSeen:SetText(AM:IsCurrent(c) and "|cff20ff20online|r" or AM.FormatLastSeen(time() - (c.lastSeen or 0)))
 	cells.transmog:SetValue(c.transmogEnabled)
@@ -394,7 +395,7 @@ local function Create(panel)
 		xOffset = ICON_W,
 		rowHeight = ROW_H,
 		columns = COLS,
-		defaultSort = { key = "fullIn", desc = false },
+		defaultSort = { key = "lastSeen", desc = true },
 		tieBreak = TieBreak,
 		initRow = InitRow,
 		fillRow = FillRow,
@@ -405,7 +406,7 @@ local function Create(panel)
 
 	local hint = AM.CreateText(panel, "GameFontDisable", "LEFT")
 	hint:SetPoint("BOTTOMLEFT", 2, 0)
-	hint:SetText("Click a column title to sort, drag its edge to resize, right-click the titles to reset. Orange = outside a rested area (4x slower).")
+	hint:SetText("Click a column title to sort, drag its edge to resize, right-click the titles to reset. Click a location to see it on the world map.")
 end
 
 local function Refresh(panel)

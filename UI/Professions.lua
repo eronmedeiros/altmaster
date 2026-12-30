@@ -115,11 +115,9 @@ end
 AM:On("TRADE_SKILL_SHOW", function()
 	AM.SetClosesOnEscape("AltMasterFrame", false)
 	C_Timer.After(0, function()
+		AM.SetGameWindowAbove("profession", true)
 		local main = AM.frame
-		if main then
-			main:SetFrameStrata("MEDIUM")
-			if main:IsShown() then main:Raise() end
-		end
+		if main and main:IsShown() then main:Raise() end
 		local f = ProfessionsFrame
 		if f and f:IsShown() and not (InCombatLockdown() and f:IsProtected()) then
 			f:Raise()
@@ -130,8 +128,7 @@ end)
 AM:On("TRADE_SKILL_CLOSE", function()
 	C_Timer.After(0, function()
 		-- Deferred so the same ESC key press does not also close AltMaster
-		AM.SetClosesOnEscape("AltMasterFrame", true)
-		if AM.frame then AM.frame:SetFrameStrata("HIGH") end
+		AM.SetGameWindowAbove("profession", false)
 	end)
 end)
 

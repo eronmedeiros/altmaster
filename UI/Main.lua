@@ -8,7 +8,7 @@ AM.panelOrder = {}
 AM.sidePages = {}
 
 -- Module (Options page) each tab belongs to
-local PANEL_MODULE = { characters = "general", professions = "professions", inventory = "inventory", guild = "guild", gold = "gold" }
+local PANEL_MODULE = { characters = "general", rest = "general", professions = "professions", inventory = "inventory", guild = "guild", gold = "gold" }
 
 -- Registers a tab with the characters' data, in the order of the .toc file.
 -- def = { key=, label=, icon=, create=function(panel), refresh=function(panel) }
@@ -375,7 +375,7 @@ function AM:CreateMainFrame()
 	f:SetScript("OnShow", function()
 		PlaySound(SOUNDKIT.IG_CHARACTER_INFO_OPEN)
 		AM:RefreshUI()
-		f.ticker = C_Timer.NewTicker(30, function() AM:RefreshUI("characters") end)
+		f.ticker = C_Timer.NewTicker(30, function() AM:RefreshUI("characters"); AM:RefreshUI("rest") end)
 	end)
 	f:SetScript("OnHide", function()
 		PlaySound(SOUNDKIT.IG_CHARACTER_INFO_CLOSE)
@@ -395,6 +395,7 @@ end
 -- Tabs the window can open on (Options: "Opening tab")
 AM.START_TABS = {
 	{ key = "characters", label = "Characters" },
+	{ key = "rest", label = "Rest & Buffs" },
 	{ key = "professions", label = "Professions" },
 	{ key = "inventory", label = "Inventory" },
 	{ key = "guild", label = "Guild Bank" },
@@ -434,6 +435,16 @@ function AM:Toggle()
 	end
 end
 
+-- The window is in the HIGH layer, above most of the game's. While a game window opened from it
+-- is up (profession window, world map), it goes down to MEDIUM, and ESC closes that one first.
+local above = {} -- [key] = true: game windows that are above AltMaster now
+function AM.SetGameWindowAbove(key, shown)
+	above[key] = shown or nil
+	local any = next(above) ~= nil
+	AM.SetClosesOnEscape("AltMasterFrame", not any)
+	if AM.frame then AM.frame:SetFrameStrata(any and "MEDIUM" or "HIGH") end
+end
+
 -- Refreshes the visible tab. "only" restricts the refresh to a specific tab.
 function AM:RefreshUI(only)
 	local f = self.frame
@@ -464,8 +475,10 @@ SlashCmdList.ALTMASTER = function(msg)
 		s.hide = not s.hide
 		AM:UpdateMinimapButton()
 		AM.Print(s.hide and "Minimap button hidden." or "Minimap button shown.")
-	elseif msg == "xp" or msg == "chars" then
+	elseif msg == "chars" or msg == "characters" then
 		AM:ShowPanel("characters")
+	elseif msg == "xp" or msg == "rest" or msg == "buffs" then
+		AM:ShowPanel("rest")
 	elseif msg == "prof" or msg == "professions" then
 		AM:ShowPanel("professions")
 	elseif msg == "inv" or msg == "inventory" then
@@ -478,7 +491,7 @@ SlashCmdList.ALTMASTER = function(msg)
 		AM:OpenOptions()
 	elseif msg == "help" then
 		AM.Print("/am - toggle the window")
-		AM.Print("/am xp | prof | inv | guild | gold - open a specific tab")
+		AM.Print("/am chars | rest | prof | inv | guild | gold - open a specific tab")
 		AM.Print("/am minimap - show/hide the minimap button")
 		AM.Print("/am options - open AltMaster's options")
 	else

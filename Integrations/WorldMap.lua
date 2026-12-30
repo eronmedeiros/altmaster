@@ -9,6 +9,7 @@ local BUTTON_TEMPLATE = "AltMasterWorldMapButtonTemplate"
 local NEARBY = 0.015 -- pins closer than this (map fraction) share one tooltip
 
 local provider, button, buttonLib
+local focus -- GUID of the character the map was opened for (AM:ShowOnMap): always shown, with a glow
 
 local function Hidden()
 	return AltMasterDB.settings.mapHidden
@@ -95,6 +96,20 @@ function AltMasterCharacterPinMixin:OnLoad()
 	self.Face:SetPoint("TOPLEFT", 2, -2)
 	self.Face:SetPoint("BOTTOMRIGHT", -2, 2)
 	self.Face:AddMaskTexture(CircleMask(self, 2))
+
+	-- Glow around the character the map was opened for
+	self.Glow = self:CreateTexture(nil, "BACKGROUND")
+	self.Glow:SetTexture("Interface\\minimap\\UI-Minimap-Ping-Expand")
+	self.Glow:SetBlendMode("ADD")
+	self.Glow:SetSize(64, 64)
+	self.Glow:SetPoint("CENTER")
+	self.Glow:Hide()
+	self.Pulse = self.Glow:CreateAnimationGroup()
+	self.Pulse:SetLooping("BOUNCE")
+	local alpha = self.Pulse:CreateAnimation("Alpha")
+	alpha:SetFromAlpha(1)
+	alpha:SetToAlpha(0.2)
+	alpha:SetDuration(0.6)
 end
 
 function AltMasterCharacterPinMixin:OnAcquired(c, x, y)
@@ -102,6 +117,9 @@ function AltMasterCharacterPinMixin:OnAcquired(c, x, y)
 	self:SetPosition(x, y)
 	self.Ring:SetVertexColor(AM.ClassColor(c.class))
 	AM.SetCharacterFace(self.Face, c)
+	local focused = c.guid == focus
+	self.Glow:SetShown(focused)
+	if focused then self.Pulse:Play() else self.Pulse:Stop() end
 end
 
 local function AddCharacterLines(c)
@@ -148,10 +166,10 @@ local function CreateProvider()
 		self:RemoveAllData()
 		local map = self:GetMap()
 		local mapID = map:GetMapID()
-		if not mapID or not AM:ModuleEnabled("general") or not AltMasterDB.settings.mapShowPins then return end
-		local hidden = Hidden()
+		if not mapID or not AM:ModuleEnabled("general") then return end
+		local hidden, all = Hidden(), AltMasterDB.settings.mapShowPins
 		for _, c in ipairs(SortedOtherChars()) do
-			if not hidden[c.guid] then
+			if c.guid == focus or (all and not hidden[c.guid]) then
 				local x, y = PositionOnMap(c, mapID)
 				if x then map:AcquirePin(PIN_TEMPLATE, c, x, y) end
 			end
@@ -165,6 +183,29 @@ function AM:RefreshWorldMapPins()
 	if provider and provider:GetMap() and WorldMapFrame:IsShown() then
 		provider:RefreshAllData()
 	end
+end
+
+-- Opens the world map where the character was last seen, with its face glowing there (even when the
+-- faces are hidden). For the logged-in character, the game's own arrow shows the place.
+function AM:ShowOnMap(c)
+	local p = c.mapPos
+	if not p or not p.mapID then
+		AM.Print("No place on the map recorded yet for " .. AM.ColoredName(c) .. ".")
+		return
+	end
+	-- The game does not let addons open its windows in combat
+	if InCombatLockdown() then
+		AM.Print("The world map cannot be opened from here in combat.")
+		return
+	end
+	if not (OpenWorldMap and WorldMapFrame) then return end
+	focus = c.guid
+	OpenWorldMap(p.mapID)
+	if not WorldMapFrame:IsShown() then focus = nil return end
+	self:RefreshWorldMapPins() -- the map may already have been open on this zone
+	AM.SetGameWindowAbove("map", true)
+	if self.frame then self.frame:Raise() end
+	WorldMapFrame:Raise()
 end
 
 -- The map button and the faces belong to the General module
@@ -278,6 +319,14 @@ local function Setup()
 	provider = CreateProvider()
 	WorldMapFrame:AddDataProvider(provider)
 	button = CreateButton()
+	WorldMapFrame:HookScript("OnHide", function()
+		if not focus then return end
+		focus = nil
+		-- Deferred so the same ESC key press does not also close AltMaster
+		C_Timer.After(0, function()
+			if not focus then AM.SetGameWindowAbove("map", false) end
+		end)
+	end)
 	AM:UpdateWorldMap()
 end
 

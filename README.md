@@ -9,7 +9,7 @@ A World of Warcraft **Forever** addon (client 1.60.x, `## Interface: 16001`) to 
 | Command | Action |
 |---|---|
 | `/am` or `/altmaster` | Toggle the main window |
-| `/am xp` · `/am prof` · `/am inv` · `/am guild` · `/am gold` | Open a specific tab |
+| `/am chars` · `/am rest` (or `xp`, `buffs`) · `/am prof` · `/am inv` · `/am guild` · `/am gold` | Open a specific tab |
 | `/am minimap` | Show/hide the minimap button |
 | `/am options` | Open AltMaster's options |
 | `/am help` | List the commands |
@@ -26,7 +26,7 @@ Other ways to open AltMaster (options section **Shortcuts**):
 The AltMaster window opens at 70% of the screen's width and height, in the top left corner where the game opens its own windows (Character, Friends, Spellbook). Move it by dragging its title and resize it by dragging the grip in its bottom right corner; the size and position are saved. **Lock AltMaster window** in the options keeps it where it is (no moving, no resizing); **Reset window size and position** restores the defaults.
 
 **Tabs** on the right edge of the window, drawn like the game's profession window tabs (hover one to see its name). The **Tab position** option moves them to the left edge, or below the window with their names instead of icons. They shrink when the window is too small for all of them:
-- **Characters**, **Professions**, **Inventory**, **Guild Bank** and **Gold**: the characters' data. The tabs of a module that is off are hidden.
+- **Characters**, **Rest & Buffs**, **Professions**, **Inventory**, **Guild Bank** and **Gold**: the characters' data. The tabs of a module that is off are hidden.
 - **Settings** (gear): the same options as Options > AddOns > AltMaster, in the same pages (listed on the left). A change made in one place shows in the other. Options of a module that is off are greyed out. If every module is off, the window opens on this tab.
 - **About AltMaster** (AltMaster's icon): what the addon does, each module and whether it is on, the commands, a few tips and the link to report a bug.
 
@@ -43,17 +43,24 @@ ESC closes one window at a time: the profession window first, then the AltMaster
 
 ### Characters tab
 - Guild name and rank under each character's name (recorded at login and when the guild or rank changes).
-- Level, XP bar with a rested XP overlay, and rested XP shown as a % of a level (cap 150%).
-- **Full in**: time until the character is fully rested, projected from the last XP snapshot; shows **Fully rested** once the cap is reached.
-- **No data** means the character's XP has not been recorded yet: log in with it once.
-- Whether the character is in a rested area; orange means outside one (rest builds 4x slower).
-- Location, gold (starting at the highest coin that is not zero: `2g 0s 11c`, `3s 0c`, `11c`), and time since last login (`2mo 3d 4h 15m`).
-- Sorted by who becomes fully rested first (max-level characters last) until you pick another column.
+- Level, location (with an icon in a rested area), gold (starting at the highest coin that is not zero: `2g 0s 11c`, `3s 0c`, `11c`), and time since last login (`2mo 3d 4h 15m`).
+- Click a **location** to open the world map there: the character's face glows at the place where it was last seen (the last place outdoors, if it is in an instance), even when the faces are hidden on the map. Not available in combat.
+- Sorted by last login until you pick another column.
 - **Mail**: number of letters waiting, with a dot colored by the letter that expires first: **red** under 3 days, **yellow** up to 14 days, **green** after that (`-` = empty mailbox, `?` = mailbox not opened yet). The tooltip shows when it expires; sorting puts the most urgent first. The Inventory tab's mail badge uses the same colors.
 - **Talents**: icon of the tree with the most points and the points per tree (e.g. `31/20/0`). Click it to open the Talents window.
 - **Legacy**: points spent in each Legacy tree (e.g. `2/7/0`). Characters with Legacy Points waiting to be spent are flagged: green background, `+N` and a mark. Points are earned by the whole account, so a new one shows on every character, even those that have not logged in since. The tooltip shows the Legacy level and the points spent in each Legacy tree. Click it to open the Legacy window.
 - **Transmog**: read-only checkbox, checked when transmog is enabled for that character (`?` until recorded). The game has no way for addons to ask for it, so it is read from the transmog NPC: talking to it with the character records the state (the NPC offers "enable" while it is off and "disable" while it is on), and picking either option updates it right away.
 - Click a row to open that character's **Character Info** window; right-click to open its inventory; **Shift-click** to remove the character (asks first; the logged-in character cannot be removed).
+
+### Rest & Buffs tab
+- XP bar with a rested XP overlay, and rested XP shown as a % of a level (cap 150%). These columns are hidden when every character is at the maximum level.
+- **Full in**: time until the character is fully rested, projected from the last XP snapshot; shows **Fully rested** once the cap is reached. Orange means outside a rested area (rest builds 4x slower).
+- **No data** means the character's XP has not been recorded yet: log in with it once.
+- **World buffs**: one column, with its icon, for each world buff that some character has: Rallying Cry of the Dragonslayer, Warchief's Blessing / Might of Stormwind, Spirit of Zandalar, Songflower Serenade, the Dire Maul tribute buffs, Sayge's Dark Fortune, Boon of Blackfathom and Traces of Silithyst. It shows the time left (the shortest one when a column has several buffs): yellow under 30 minutes, red under 10 (`-` = does not have it, `?` = not recorded yet).
+- **Other buffs**: the icons of the other buffs, with `+N` when they do not all fit. Hover them for the names and times.
+- Buff times stand still while a character is logged out, so they are shown as they were when it logged out.
+- Sorted by who becomes fully rested first (max-level characters last) until you pick another column.
+- Click a character to open the **Buffs** tab of its Character Info window.
 
 ### Professions tab
 - Guild name and rank under each character's name, like the Characters tab (same row height).
@@ -88,6 +95,10 @@ ESC closes one window at a time: the profession window first, then the AltMaster
 - **All guilds** checkbox: the items of every guild bank, with which guild has each one. Type an item name to search them. The Filter menu then lists the guilds, and Group by has **Guild** instead of Bank tab. As icons, each item is shown once, with the total of every guild. Click a line of the list, or a guild on the left, to go back to that guild's bank.
 - **Group by** menu: **Bank tab** (name, slots used, when it was recorded), **Type** (as in the Inventory tab) or **None**. Sections close and open like in the Inventory tab. While searching, a total is shown under the items.
 - The bank belongs to the guild: all characters of the same guild show the same data. It is recorded when a character opens the guild bank: AltMaster asks the server for each tab the character can view, one at a time, and reads it again when items move. Tabs the character cannot view keep what another character recorded.
+- **More Info** button: opens the guild window of the selected guild (hidden with **All guilds**). It is read-only and laid out like the game's Guild & Communities window, with two side tabs:
+  - **Info**: message of the day, guild information and guild news (hover an item to see it, Shift-click to link it).
+  - **Roster**: level, class, name, rank and note, with the number of members above. Click a column title to sort, again to reverse. Your own characters are highlighted.
+  - The game only gives this for the logged-in character's guild, which is shown live. Other guilds are shown as last recorded, and the bottom of the window says when and by whom. Who is online and officer notes are not recorded.
 - Item tooltips also list the guild banks that hold the item.
 
 ### Gold tab
@@ -121,7 +132,7 @@ ESC closes one window at a time: the profession window first, then the AltMaster
   - **Character Stats**: the stats as the game's Character window showed them the last time the character was played — General (Health, Mana/Rage/Energy, Movement Speed), Primary Attributes (Strength, Agility, Stamina, Intellect, Spirit), Weapons, Modifiers, Defense and Resistance, with the game's own tooltips. They include the buffs that were active when they were recorded (never during combat). The list scrolls with the mouse wheel.
   - **Equipment Manager**: the character's saved equipment sets, like the game's list: a large icon and the name, a tick on the one being worn, and the name in red when items are missing (hover a set for its items). Click a set to see it in the window, on the gear slots and the 3D model; click it again to go back to the worn gear. Nothing is equipped.
 - The title bar (right, next to the close button) says when what is shown was recorded ("Recorded 2 h ago"; "Live" for the logged-in character): the stats, the equipment sets or the selected side tab's list.
-- **Side tabs** on the right edge, like the game's Character window: **Character** (the gear), **Reputation** (factions by group, with standing bars), **Skills** (weapon skills, armor, languages... with their levels), **Player vs. Player** (PvP rank and progress, season, honorable kills), **Currency** and **Statistics** (by category). The lists look like the game's: categories with the +/- button and sub-categories with the open/closed arrow, which open and close them (kept while the game runs), the game's bars for reputation and skills. Every list is what the character had the last time it was played: log in once with each character to record it.
+- **Side tabs** on the right edge, like the game's Character window: **Character** (the gear), **Buffs** (every active buff with its time left, by kind: world buffs, consumables, class buffs and others), **Reputation** (factions by group, with standing bars), **Skills** (weapon skills, armor, languages... with their levels), **Player vs. Player** (PvP rank and progress, season, honorable kills), **Currency** and **Statistics** (by category). The lists look like the game's: categories with the +/- button and sub-categories with the open/closed arrow, which open and close them (kept while the game runs), the game's bars for reputation and skills. Every list is what the character had the last time it was played: log in once with each character to record it.
 
 ### World map
 - The other characters are shown on the world map with their race's face (the class icon when the client has no face for the race), in a ring of their class color, at the place where each one was last seen. They also appear on the continent map. Hover a face for the character's name, level, race, class, zone and last login (characters standing at the same place are listed together).
@@ -136,15 +147,16 @@ Options > AddOns > **AltMaster** (or `/am options`), or the **Settings** side ta
 
 | Page | Option | Default |
 |---|---|---|
-| AltMaster ("General" in the Settings tab) | Opening tab: the tab shown every time AltMaster is opened (Characters, Professions, Inventory, Guild Bank, Gold, Settings, About or Last tab used) | Characters |
+| AltMaster ("General" in the Settings tab) | Opening tab: the tab shown every time AltMaster is opened (Characters, Rest & Buffs, Professions, Inventory, Guild Bank, Gold, Settings, About or Last tab used) | Characters |
 | AltMaster | Lock AltMaster window (no moving, no resizing) | off |
-| AltMaster | Modules: General (Characters tab), Professions, Inventory, Guild Bank, Gold | on |
+| AltMaster | Modules: General (Characters and Rest & Buffs tabs), Professions, Inventory, Guild Bank, Gold | on |
 | Appearance | Tab position: Right, Left (icons) or Bottom (names only) | Right |
 | Appearance | Character icon in the tabs: Class, Race or Spec (the talent tree with the most points) | Class |
 | Appearance | 3D model of other characters (Character Info window; off = only the logged-in character has one; the model is a generic one) | off |
 | Appearance | Gold precision: smallest coin shown (0g 0s 0c, 0g 0s or 0g), one option each for the total at the top and the Characters, Inventory, Guild Bank and Gold tabs | 0g 0s 0c |
-| Appearance | Window scale (70%–150%), one option per window: AltMaster, Profession, Character Info, Talents and Legacy | 100% |
-| Characters | Columns shown: Experience, Location, Gold, Mail, Talents, Legacy points, Respec cost, Transmog, Last login | all |
+| Appearance | Window scale (70%–150%), one option per window: AltMaster, Profession, Character Info, Talents, Legacy and Guild | 100% |
+| Characters | Columns shown: Location, Gold, Mail, Talents, Legacy points, Respec cost, Transmog, Last login | all |
+| Rest & Buffs | Columns shown: Experience, World buffs, Other buffs | all |
 | Characters | Icon in the Talents column | on |
 | Characters | Icon in the Legacy column | on |
 | Professions | Show profession names in the columns | off |
@@ -180,7 +192,7 @@ Each module can be turned off. A module that is off only hides its information (
 
 | Module | What it covers |
 |---|---|
-| General | Characters tab: XP and rested XP, gold, location, talents and Legacy, transmog; the characters' faces on the world map; the stats, reputation, skills, PvP, currency and statistics of the Character Info window |
+| General | Characters tab: gold, location, talents and Legacy, transmog; Rest & Buffs tab: XP, rested XP, active buffs; the characters' faces on the world map; the stats, buffs, reputation, skills, PvP, currency and statistics of the Character Info window |
 | Professions | Professions tab: profession levels, recipes, AltMaster's profession window, recipe tooltips, Reagents from All Characters |
 | Inventory | Inventory tab: bags, bank, equipment and equipment sets, mail, auctions, the Character Info window, item count tooltips |
 | Guild Bank | Guild Bank tab: guild banks, guild bank counts in item tooltips |
@@ -207,6 +219,7 @@ Data is saved per character when you play it:
 |---|---|
 | Level, XP, rested XP, gold, location | Login and on change (logout only saves the timestamp: the client reports 0 for XP and gold while logging out) |
 | Gold history | Every time the gold changes (starts with the first login with this version) |
+| Active buffs | Login and on change; the time left is saved at logout. While the game hides buffs from addons, the last ones recorded are kept |
 | Position on the world map | Login, zone change and every 10 seconds (not inside instances: the last outdoor position is kept) |
 | Profession levels | Login and on skill change |
 | Transmog on/off | When talking to a transmog NPC |
@@ -218,6 +231,7 @@ Data is saved per character when you play it:
 | Mailbox | When you open a mailbox (mail is not marked as read) |
 | Auctions | When you open the auction house; sold/returned ones are also removed when their letter is seen in the mailbox |
 | Guild bank | When you open the guild bank (every tab the character can view) |
+| Guild message of the day, information, news, roster | Login and on change, for the logged-in character's guild |
 | Talents, Legacy trees | Login and whenever talents or the active specialization change |
 | Respec cost | When the class trainer asks to confirm a talent or Legacy respec (it can be canceled), and when a respec is paid |
 
@@ -243,12 +257,16 @@ Open an issue at https://github.com/eronmedeiros/altmaster/issues/new with what 
 | `Core/Core.lua` | Saved variables, event dispatcher, modules, formatting helpers, rested XP math |
 | `Core/Scanner.lua` | Records character, XP, talent, Legacy, profession, recipe, bag, bank, mail, auction, equipment and guild bank data |
 | `Core/CharacterData.lua` | Records the stats, equipment sets, reputation, skills, currency, PvP rank and statistics of the logged-in character |
+| `Core/Buffs.lua` | Records the active buffs and their time left; the list of world buffs |
+| `Core/GuildInfo.lua` | Records the message of the day, information, news and roster of the logged-in character's guild |
+| `Core/BuffData.lua` | Spell IDs of consumables and class buffs (generated from the game's data) |
 | `Core/Learnables.lua` | Class books, gathering blueprints and untranslated scrolls, and which of them each character learned |
 | `Core/Options.lua` | The options (one list for both places) and the page in the game's Options window |
 | **UI/** | **Main window and its tabs** |
 | `UI/Widgets.lua` | Reusable UI widgets and helpers (windows, scroll list, sortable table, XP bar, item button, search box, side tab, item grid, character sort) |
 | `UI/Main.lua` | Main window, tabs and slash commands |
 | `UI/Characters.lua` | Characters tab |
+| `UI/Rest.lua` | Rest & Buffs tab |
 | `UI/Professions.lua` | Professions tab; opens the game's profession window above AltMaster |
 | `UI/Inventory.lua` | Inventory tab |
 | `UI/Guild.lua` | Guild Bank tab |
@@ -258,10 +276,11 @@ Open an issue at https://github.com/eronmedeiros/altmaster/issues/new with what 
 | `Windows/ProfessionWindow.lua` | Profession window for offline characters, modeled on the game's Forever profession window |
 | `Windows/ReagentSection.lua` | Reagent lists drawn like the game's; adds "Reagents from All Characters" to the game's profession window |
 | `Windows/CharacterWindow.lua` | Character Info window (equipped items) for any character, modeled on the game's Forever Character window |
-| `Windows/CharacterTabs.lua` | The Character Info window's side tabs (Reputation, Skills, PvP, Currency, Statistics) and its Stats / Equipment Manager tabs |
+| `Windows/CharacterTabs.lua` | The Character Info window's side tabs (Buffs, Reputation, Skills, PvP, Currency, Statistics) and its Stats / Equipment Manager tabs |
 | `Windows/TalentWindow.lua` | Talents window (read-only copy of the game's) |
 | `Core/Respec.lua` | Price of the next talent and Legacy respec |
 | `Windows/LegacyWindow.lua` | Legacy window (Legacy Points trees, read-only) |
+| `Windows/GuildWindow.lua` | Guild window (Info and Roster, read-only), modeled on the game's Guild & Communities window |
 | **Integrations/** | **Additions to the game's own UI** |
 | `Integrations/Tooltip.lua` | Item tooltip additions (owner counts, recipe status) |
 | `Integrations/Minimap.lua` | Minimap button |

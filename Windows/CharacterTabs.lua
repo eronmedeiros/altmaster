@@ -1,5 +1,5 @@
 -- AltMaster: side tabs of the Character Info window, like the game's Forever Character
--- window (Character, Reputation, Skills, PvP, Currency, Statistics). The Character tab is
+-- window (Character, Buffs, Reputation, Skills, PvP, Currency, Statistics). The Character tab is
 -- the gear (Windows/CharacterWindow.lua); the others show a list, rebuilt from what the
 -- character recorded while it was played (Core/CharacterData.lua), in the gear's place, and a
 -- summary in the right pane.
@@ -14,6 +14,7 @@ local BAR_W, BAR_H = 160, 29
 -- Each list row's data carries its window (d.owner): there can be several windows
 local TABS = {
 	{ key = "character", label = CHARACTER_FRAME_TAB_CHARACTER or "Character" },
+	{ key = "buffs", label = "Buffs", icon = "Interface\\ICONS\\Spell_Holy_WordFortitude" }, -- not in the game's window
 	{ key = "reputation", label = CHARACTER_FRAME_TAB_REPUTATION or REPUTATION or "Reputation",
 		icon = "Interface\\ICONS\\INV_SideTab_Reputation2_c60" },
 	{ key = "skills", label = CHARACTER_FRAME_TAB_SKILLS or SKILLS or "Skills",
@@ -284,6 +285,33 @@ local function StandingText(reaction, sex)
 end
 
 local BUILD = {}
+
+function BUILD.buffs(c)
+	local buffs = AM.CharBuffs(c) -- Core/Buffs.lua
+	if not buffs then return nil end
+	local rows, lines = {}, {}
+	for _, kind in ipairs(AM.BUFF_KINDS) do
+		local count = 0
+		for _, b in ipairs(buffs) do
+			if b.kind == kind.key then
+				if count == 0 then table.insert(rows, { kind = "header", depth = 0, key = kind.key, text = kind.label }) end
+				count = count + 1
+				table.insert(rows, { kind = "entry", depth = 1, indent = 2, icon = b.icon or 134400,
+					text = b.name .. (b.count and (" (" .. b.count .. ")") or ""), valueText = AM.BuffTimeText(b.left),
+					tooltip = function(tip)
+						if not pcall(tip.SetSpellByID, tip, b.id) then tip:SetText(b.name, 1, 0.82, 0) end
+						tip:AddLine(" ")
+						tip:AddDoubleLine("Time left", b.left and AM.BuffTimeText(b.left) or "no time limit", 1, 0.82, 0, 1, 1, 1)
+						if not AM:IsCurrent(c) and b.left then
+							tip:AddLine("It stands still until the character logs in.", 0.6, 0.6, 0.6, true)
+						end
+					end })
+			end
+		end
+		table.insert(lines, { kind.label, Num(count) })
+	end
+	return rows, { { title = TabDef("buffs").label, lines = lines } }
+end
 
 function BUILD.reputation(c)
 	local data = c.reputation
@@ -721,7 +749,7 @@ function AM.RefreshCharacterTab(f, c, FillStats)
 			f.Page.empty:SetText(string.format("Not recorded yet.\nLog in with %s once to record it.", c.name or "this character"))
 		end
 	elseif #rows == 0 then
-		f.Page.empty:SetText("Nothing to show.")
+		f.Page.empty:SetText(f.mode == "buffs" and "No active buffs." or "Nothing to show.")
 	end
 	FillStats(f.Stats.Content, summary or { { title = TabDef(f.mode).label, lines = {} } })
 end

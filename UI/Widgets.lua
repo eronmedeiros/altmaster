@@ -82,7 +82,7 @@ local function SetupWindow(f, width, height, scaleKey)
 	table.insert(AM.windows, f)
 end
 
--- Scale of one kind of window: main, profession, character, talents or legacy
+-- Scale of one kind of window: main, profession, character, talents, legacy or guildInfo
 function AM.WindowScale(scaleKey)
 	local scales = AltMasterDB and AltMasterDB.settings.scales
 	return scales and scales[scaleKey] or 1
@@ -112,7 +112,7 @@ function AM.CreateWindow(name, width, height, title, icon)
 	return f
 end
 
--- Window opened on top of the main one (profession, Character Info, Talents, Legacy):
+-- Window opened on top of the main one (profession, Character Info, Talents, Legacy, guild):
 -- a portrait frame that comes to the front when shown; ESC closes it before the main window.
 -- scaleKey: which "window scale" option sizes it.
 function AM.CreateChildWindow(name, width, height, scaleKey)

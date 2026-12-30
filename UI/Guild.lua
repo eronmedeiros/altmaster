@@ -715,9 +715,24 @@ local function Create(panel)
 	list:SetScript("OnLeave", GameTooltip_Hide)
 	panel.listCheck = list
 
+	-- Message of the day, news and roster of the selected guild (Windows/GuildWindow.lua)
+	local moreInfo = AM.CreateButton(right, "More Info", 100, function()
+		local _, byKey = CollectGuilds()
+		local guild = byKey[AM.guildSelected or ""]
+		if guild then AM:ShowGuildWindow(guild.key, guild.name) end
+	end)
+	moreInfo:SetPoint("TOPRIGHT", -20, -28)
+	moreInfo:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:AddLine("More Info")
+		GameTooltip:AddLine("Message of the day, guild information, news and roster of the selected guild.", 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	moreInfo:SetScript("OnLeave", GameTooltip_Hide)
+	panel.moreInfo = moreInfo
+
 	-- The bank tabs (or guilds) shown, on the right of the second line; empty when all of them are
 	panel.filterText = AM.CreateText(right, "GameFontHighlight", "RIGHT")
-	panel.filterText:SetPoint("TOPRIGHT", -20, -33)
 
 	panel.info = AM.CreateText(right, "GameFontNormal", "LEFT")
 	panel.collapseAll = AM.CreateCollapseAllButton(right, panel.info, function() AM:RefreshUI("guild") end)
@@ -765,6 +780,10 @@ local function Refresh(panel)
 
 	local listView = AltMasterDB.settings[ViewKey()] == "list"
 	local perRow = not listView and AM.ItemsPerRow(panel.grid:GetWidth(), ITEM_SIZE, ITEM_GAP, "guildItemColumns") or nil
+	-- One guild only: with All guilds the text takes the button's place
+	local single = guild ~= nil and not state.allGuilds
+	panel.moreInfo:SetShown(single)
+	panel.filterText:SetPoint("TOPRIGHT", single and -128 or -20, -33)
 	panel.listCheck:SetChecked(listView)
 	panel.allCheck:SetChecked(state.allGuilds)
 	local group = AltMasterDB.settings.guildGroup

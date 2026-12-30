@@ -57,12 +57,12 @@ local function ViewOption(module, key, default, label, what)
 		onChange = function() AM:RefreshUI(module) end }
 end
 
--- Shows or hides information in the Characters tab (General module)
-local function ColumnOption(key, label, what)
+-- Shows or hides information in the Characters tab, or in the Rest & Buffs one (General module)
+local function ColumnOption(key, label, what, panel, tab)
 	return { kind = "checkbox", tbl = CharColumns, key = key, variable = "AltMaster_column_" .. key, default = true,
 		dependsOn = "general", label = label,
-		tooltip = "Shows " .. what .. " in the Characters tab.",
-		onChange = function() AM:RefreshUI("characters") end }
+		tooltip = "Shows " .. what .. " in the " .. (tab or "Characters") .. " tab.",
+		onChange = function() AM:RefreshUI(panel or "characters") end }
 end
 
 -- Size of one kind of window, picked from a list: a slider resized the window under the mouse
@@ -126,8 +126,8 @@ AM.OPTION_PAGES = {
 		{ kind = "button", text = "Reset window size and position", func = function() AM:ResetWindowSize() end,
 			tooltip = "Puts every AltMaster window back at its default scale (100%). The AltMaster window also gets back its default size (70% of the screen) and position (top left, where the game opens its own windows, like the Character window); the other windows go back to the center of the screen." },
 		{ kind = "header", label = "Modules" },
-		{ kind = "checkbox", tbl = Modules, key = "general", module = "general", default = true, label = "General (Characters tab)",
-			tooltip = "Characters tab: XP and rested XP, gold, location, talents, Legacy and transmog, plus the characters' faces on the world map." .. OFF_NOTE,
+		{ kind = "checkbox", tbl = Modules, key = "general", module = "general", default = true, label = "General (Characters, Rest & Buffs tabs)",
+			tooltip = "Characters tab: gold, location, mail, talents, Legacy and transmog. Rest & Buffs tab: XP, rested XP and active buffs. Also the characters' faces on the world map." .. OFF_NOTE,
 			onChange = ModuleChanged },
 		{ kind = "checkbox", tbl = Modules, key = "professions", module = "professions", default = true, label = "Professions",
 			tooltip = "Professions tab: profession levels and recipes, AltMaster's profession window for offline characters and recipe tooltips." .. OFF_NOTE,
@@ -162,7 +162,7 @@ AM.OPTION_PAGES = {
 					{ value = "spec", label = "Spec" },
 				}
 			end,
-			tooltip = "Icon next to each character in the Characters, Professions, Inventory and Gold tabs. Race: the face of the character's race and gender. Spec: the talent tree with the most points. The class icon is used when there is no race icon, no talent points spent or the talents are not recorded yet.",
+			tooltip = "Icon next to each character in the Characters, Rest & Buffs, Professions, Inventory and Gold tabs. Race: the face of the character's race and gender. Spec: the talent tree with the most points. The class icon is used when there is no race icon, no talent points spent or the talents are not recorded yet.",
 			onChange = function() AM:RefreshUI() end },
 		{ kind = "checkbox", tbl = Settings_, key = "genericModels", default = false, label = "3D model of other characters",
 			tooltip = "Character Info window: shows a 3D model of the characters that are not logged in, with their race and gear. It is a generic one, without their real face, hair and skin: Blizzard has no addon API to draw those for a character that is not logged in. Turned off, only the logged-in character has a 3D model.",
@@ -179,13 +179,13 @@ AM.OPTION_PAGES = {
 		ScaleOption("character", "Character Info window", "the Character Info windows"),
 		ScaleOption("talents", "Talents window", "the Talents window"),
 		ScaleOption("legacy", "Legacy window", "the Legacy window"),
+		ScaleOption("guildInfo", "Guild window", "the guild window (More Info, in the Guild Bank tab)"),
 	} },
 
 	{ key = "characters", title = "Characters", module = "general", items = {
 		-- One menu in the AltMaster window; a header and a check box each in the game's Options window
 		{ kind = "multi", label = "Columns shown", dependsOn = "general", items = {
-			ColumnOption("experience", "Experience", "the Experience, Rested and Full in columns (XP bar, rested XP and the time until fully rested)"),
-			ColumnOption("location", "Location", "the Location column"),
+			ColumnOption("location", "Location", "the Location column (click it to see the character on the world map)"),
 			ColumnOption("gold", "Gold", "the Gold column"),
 			ColumnOption("mail", "Mail", "the Mail column (letters waiting and when the first one expires)"),
 			ColumnOption("talents", "Talents", "the Talents column (points per talent tree)"),
@@ -201,6 +201,14 @@ AM.OPTION_PAGES = {
 		{ kind = "checkbox", tbl = Settings_, key = "legacyIcon", default = true, dependsOn = "general", label = "Icon in the Legacy column",
 			tooltip = "Shows the Legacy shield next to the points. Turned off, only the points are shown.",
 			onChange = function() AM:RefreshUI("characters") end },
+	} },
+
+	{ key = "rest", title = "Rest & Buffs", module = "general", items = {
+		{ kind = "multi", label = "Columns shown", dependsOn = "general", items = {
+			ColumnOption("experience", "Experience", "the Experience, Rested and Full in columns (XP bar, rested XP and the time until fully rested). They are hidden when every character is at the maximum level", "rest", "Rest & Buffs"),
+			ColumnOption("worldBuffs", "World buffs", "one column per world buff that some character has, with its time left", "rest", "Rest & Buffs"),
+			ColumnOption("otherBuffs", "Other buffs", "the icons of the other buffs (class buffs, elixirs, food...)", "rest", "Rest & Buffs"),
+		}, tooltip = "Columns of the Rest & Buffs tab. The Character and Lvl columns are always shown." },
 	} },
 
 	{ key = "professions", title = "Professions", module = "professions", items = {

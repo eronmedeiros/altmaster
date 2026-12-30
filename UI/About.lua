@@ -6,8 +6,9 @@ local ISSUES_URL = "https://github.com/eronmedeiros/altmaster/issues/new"
 
 -- What each module does (shown with its on/off state)
 local MODULES = {
-	{ key = "general", title = "General", tab = "Characters tab", lines = {
+	{ key = "general", title = "General", tab = "Characters and Rest & Buffs tabs", lines = {
 		"Level, XP bar and rested XP, with the time until each character is fully rested.",
+		"World buffs and other active buffs of every character, with the time left.",
 		"Gold, location, last login, mail waiting, talents and Legacy, and transmog.",
 		"Talents and Legacy windows for any character, rebuilt from the saved data.",
 		"The other characters' faces on the world map, where each one was last seen.",
@@ -25,6 +26,7 @@ local MODULES = {
 	} },
 	{ key = "guild", title = "Guild Bank", tab = "Guild Bank tab", lines = {
 		"Guild banks, tab by tab, as last seen by any character of the guild.",
+		"Message of the day, information, news and roster of each guild (More Info).",
 		"Item tooltips: how many of the item each guild bank holds.",
 	} },
 	{ key = "gold", title = "Gold", tab = "Gold tab", lines = {
@@ -35,7 +37,7 @@ local MODULES = {
 
 local COMMANDS = {
 	{ "/am", "open or close this window" },
-	{ "/am xp  ·  /am prof  ·  /am inv  ·  /am guild  ·  /am gold", "open a tab" },
+	{ "/am chars  ·  /am rest  ·  /am prof  ·  /am inv  ·  /am guild  ·  /am gold", "open a tab" },
 	{ "/am minimap", "show or hide the minimap button" },
 	{ "/am options", "open the options in the game's Options window" },
 }

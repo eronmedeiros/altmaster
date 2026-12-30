@@ -576,7 +576,7 @@ end)
 for _, ev in ipairs({ "PLAYER_XP_UPDATE", "UPDATE_EXHAUSTION", "PLAYER_UPDATE_RESTING", "PLAYER_LEVEL_UP" }) do
 	AM:On(ev, function()
 		if not Ready() then return end
-		AM:Debounce("xp", 0.5, function() AM:ScanXP(); AM:RefreshUI("characters") end)
+		AM:Debounce("xp", 0.5, function() AM:ScanXP(); AM:RefreshUI("characters"); AM:RefreshUI("rest") end)
 	end)
 end
 
@@ -828,7 +828,8 @@ end)
 ---------------------------------------------------------------------------
 -- AltMasterDB.guilds[key] = { name=, realm=, faction=, money=, numTabs=, scanned=, scannedBy=,
 --   tabard = { style=, background = { r, g, b }, border = { r, g, b }, emblem = { r, g, b } },
---   tabs = { [i] = { name=, icon=, viewable=, slots=, used=, scanned=, items = { { link=, id=, icon=, q=, n= }, ... } } } }
+--   tabs = { [i] = { name=, icon=, viewable=, slots=, used=, scanned=, items = { { link=, id=, icon=, q=, n= }, ... } } },
+--   info = message of the day, news and roster (Core/GuildInfo.lua) }
 -- The bank belongs to the guild, so every character of the guild shows the same data.
 -- Tabs the character cannot view keep what another character recorded.
 local GUILD_BANK_SLOTS = MAX_GUILDBANK_SLOTS_PER_TAB or 98
@@ -855,6 +856,7 @@ local function CurrentGuild()
 	g.name, g.realm, g.faction = c.guild, c.realm, c.faction
 	return g, c
 end
+AM.CurrentGuild = CurrentGuild -- also used by Core/GuildInfo.lua
 
 -- The guild's tabard design. The game only gives the logged-in character's; when it gives none (not
 -- loaded yet, or a guild without a design) the last one is kept.

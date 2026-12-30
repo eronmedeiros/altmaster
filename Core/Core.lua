@@ -91,9 +91,10 @@ local DEFAULTS = {
 		-- Options page (Core/Options.lua)
 		-- Characters tab: information shown (General module options)
 		characterColumns = { experience = true, location = true, gold = true, lastSeen = true,
-			mail = true, talents = true, legacy = true, respec = true, transmog = true },
+			mail = true, talents = true, legacy = true, respec = true, transmog = true,
+			worldBuffs = true, otherBuffs = true }, -- Rest & Buffs tab, like experience
 		-- Scale of each kind of window (UI/Widgets.lua, AM.WindowScale)
-		scales = { main = 1, profession = 1, character = 1, talents = 1, legacy = 1 },
+		scales = { main = 1, profession = 1, character = 1, talents = 1, legacy = 1, guildInfo = 1 },
 		floatButton = { show = false, size = 40, locked = false }, -- floating button to open AltMaster (Integrations/Shortcuts.lua)
 		startTab = "characters",    -- tab shown when AltMaster is opened ("last": the last one used)
 		tabPosition = "right",       -- main window: tabs on the "right", "left" (icons) or "bottom" (text)
@@ -171,6 +172,7 @@ function AM:OnModuleChanged()
 	if self.RefreshReagentSections then self:RefreshReagentSections() end
 	if self.UpdateWorldMap then self:UpdateWorldMap() end
 	if self.CharacterWindowRefresh then self:CharacterWindowRefresh() end
+	if self.GuildWindowRefresh then self:GuildWindowRefresh() end
 	self:RefreshUI()
 end
 
@@ -233,6 +235,14 @@ AM:On("ADDON_LOADED", function(_, name)
 		if settings.inventorySections == false then settings.inventoryGroup = "none" end
 		if settings.guildSections == false then settings.guildGroup = "none" end
 		settings.inventorySections, settings.guildSections = nil, nil
+	end
+	-- Experience, Rested and Full in were columns of the Characters tab (before 2.2.0): a sort order
+	-- chosen by one of them goes with them to the Rest & Buffs tab
+	local columns = settings and settings.columns
+	local old = columns and columns.characters
+	if old and (old.sort == "xp" or old.sort == "rested" or old.sort == "fullIn") then
+		columns.rest = columns.rest or { widths = {}, sort = old.sort, desc = old.desc }
+		old.sort, old.desc = nil, nil
 	end
 	ApplyDefaults(AltMasterDB, DEFAULTS)
 	-- Scales are chosen from a list in steps of 5% (70% to 150%): round anything else

@@ -727,7 +727,8 @@ end
 
 -- The character's window if it is open (brought to the front), otherwise a new one, placed
 -- a little below and right of the last opened one
-function AM:ShowCharacterWindow(char)
+-- mode (optional): the side tab to show ("buffs"...)
+function AM:ShowCharacterWindow(char, mode)
 	local frame, free, last
 	for _, f in ipairs(windows) do
 		if f:IsShown() then
@@ -738,6 +739,7 @@ function AM:ShowCharacterWindow(char)
 		end
 	end
 	if frame then
+		if mode then frame.mode = mode end
 		frame:Raise()
 		self:CharacterWindowRefresh(frame)
 		return
@@ -746,6 +748,7 @@ function AM:ShowCharacterWindow(char)
 	frame.modelKey = nil
 	frame.char = char
 	frame.previewSet = nil
+	if mode then frame.mode = mode end
 	frame:ClearAllPoints()
 	if last then
 		frame:SetPoint("TOPLEFT", last, "TOPLEFT", 40, -40)
@@ -763,6 +766,14 @@ function AM:ShowCharacterWindow(char)
 	frame:Raise()
 	self:CharacterWindowRefresh(frame)
 end
+
+-- The windows that show the Buffs tab: when the buffs change, and as their time runs
+function AM:RefreshBuffWindows()
+	for _, f in ipairs(windows) do
+		if f:IsShown() and f.mode == "buffs" then self:CharacterWindowRefresh(f) end
+	end
+end
+C_Timer.NewTicker(30, function() AM:RefreshBuffWindows() end)
 
 -- One window, or every open one when frame is nil
 function AM:CharacterWindowRefresh(frame)

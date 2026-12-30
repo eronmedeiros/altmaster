@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.2.0 - 2026-12-30
+
+- New tab **Rest & Buffs**: experience and rested XP, now together with the active buffs of every character. Each world buff that some character has gets its own column with the time left (Dragonslayer, Warchief's Blessing / Might of Stormwind, Spirit of Zandalar, Songflower, Dire Maul, Darkmoon Faire...), and the other buffs are shown as icons. Log in once with each character to record its buffs.
+- The **Experience**, **Rested** and **Full in** columns moved from the Characters tab to the Rest & Buffs tab. They are hidden when every character is at the maximum level. The Characters tab is now sorted by last login until you pick another column.
+- **Character Info window**: new side tab **Buffs** with every active buff and its time left, by kind: world buffs, consumables, class buffs and others. Click a character in the Rest & Buffs tab to open it.
+- **Characters tab**: click a location to open the world map there, with the character's face glowing at the place where it was last seen.
+- **Guild Bank tab**: the new **More Info** button opens a window with the selected guild's message of the day, information and news, and a second side tab with its roster. It looks like the game's Guild & Communities window, but works for the guilds of all your characters. Log in once with a character of each guild to record it.
+- `/am xp` (also `/am rest` and `/am buffs`) opens the Rest & Buffs tab; the new `/am chars` opens the Characters tab.
+
 ## 2.1.0 - 2026-12-29
 
 - **Character Info window**: new option **3D model of other characters** (Settings > Appearance, off by default), which shows a 3D model of the characters that are not logged in, with their race and the gear they are wearing (not their own face and hair: Blizzard has no addon API to draw those). It works for characters of the same sex as the one you are logged in with; for the others, the window says so. A yellow **i** next to the model reminds that it is a generic one.
