@@ -21,9 +21,6 @@ AM.SKILL = {
 }
 local S = AM.SKILL
 
--- Gathering professions only show their skill level
-AM.GATHERING = { [S.HERBALISM] = true, [S.MINING] = true, [S.SKINNING] = true, [S.FISHING] = true }
-
 -- Fallback when the client gives no skill line ID: match localized names (enUS / ptBR)
 AM.PROFESSION_NAMES = {
 	["Herbalism"] = S.HERBALISM, ["Herborismo"] = S.HERBALISM,
@@ -104,6 +101,9 @@ local DEFAULTS = {
 		charIcon = "class",          -- icon of the characters in the tabs: "class", "race" or "spec"
 		lockWindow = false,          -- main window: locked where the player left it (no moving, no resizing)
 		tooltipOwners = true,        -- item tooltips: count on each alt
+		restIcon = 1243,             -- Rest & Buffs tab: its icon is this spell's (Power Word: Fortitude)
+		professionsIcon = 0,         -- Professions tab: skill line of the profession whose icon it has (0 = the game's Overview icon)
+		professionSounds = true,     -- profession window of the other characters: sounds when it opens and closes
 		professionNames = false,     -- Professions tab: names under the icons of the columns
 		tooltipRecipes = true,       -- recipe tooltips: status on each alt
 		inventoryGroup = "location", -- Inventory tab: sections by "location", by "type", or "none"
@@ -113,6 +113,8 @@ local DEFAULTS = {
 		guildItemColumns = 0,        -- Guild Bank tab: most items per row (0 = as many as fit)
 		tooltipGuild = true,         -- item tooltips: count in each guild bank
 		mailAltList = true,          -- mailbox: arrow in the "To:" box that lists your characters
+		-- Column each table is sorted by until a title is clicked: [table id] = column key (UI/Widgets.lua)
+		defaultSort = { characters = "level", rest = "fullIn", professions = "level", gold = "net" },
 		inventoryCharSort = "name",  -- Inventory tab: character list order (name, level, free)
 		goldPeriod = "day",          -- Gold tab: day, week or month
 		goldBars = { day = 30, week = 12, month = 12 }, -- Gold tab: periods in the chart
@@ -125,6 +127,7 @@ local DEFAULTS = {
 		collapsedSections = {},      -- [section key] = closed (true) or open (false) by itself since then
 		guildView = "icons",         -- Guild tab: "icons" or "list"
 		guildViewAll = "list",       -- the same, with All guilds
+		guildIcon = "",              -- Guild Bank tab: key of the guild whose tabard is its icon ("" = white tabard)
 		guildGroup = "tab",          -- Guild tab: sections by bank "tab", by "type", or "none"
 		nativeOtherReagents = true,  -- "Reagents from All Characters" in the game's profession window
 		nativeTwoColumns = true,     -- the game's own reagents two per row, like that list

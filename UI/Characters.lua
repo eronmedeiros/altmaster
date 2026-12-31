@@ -50,7 +50,7 @@ local function CreateLegacyCell(row)
 		self.text:SetText(text)
 		self.flag:SetShown(waiting)
 	end
-	b:SetScript("OnClick", function(self) AM:ShowLegacyWindow(self.char) end)
+	b:SetScript("OnClick", function(self) AM:OpenLegacy(self.char) end)
 	b:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:AddLine(LEGACY_TREE_FRAME_TITLE or "Legacy")
@@ -395,7 +395,6 @@ local function Create(panel)
 		xOffset = ICON_W,
 		rowHeight = ROW_H,
 		columns = COLS,
-		defaultSort = { key = "lastSeen", desc = true },
 		tieBreak = TieBreak,
 		initRow = InitRow,
 		fillRow = FillRow,

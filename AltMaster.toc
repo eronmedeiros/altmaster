@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: AltMaster
 ## Notes: Manage all your characters: experience and rested XP, professions, bags, bank, auctions and guild bank.
-## Version: 2.2.0
+## Version: 2.3.0
 ## Author: Eron Medeiros
 ## X-License: MIT
 ## X-Website: https://github.com/eronmedeiros/altmaster
@@ -30,6 +30,7 @@ UI\Characters.lua
 UI\Rest.lua
 UI\Professions.lua
 Windows\ProfessionWindow.lua
+Windows\ProfessionOverview.lua
 Windows\CharacterWindow.lua
 Windows\CharacterTabs.lua
 Windows\TalentWindow.lua

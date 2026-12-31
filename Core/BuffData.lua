@@ -192,3 +192,18 @@ AM.CLASS_BUFFS = Set("10 17 25 56 67 71 96 99 116 118 120 122 126 130 131 132 13
 	"1324546 1324558 1324752 1325756 1325757 1325758 1326042 1326175 1328019 1328028 1328040 1328616 1328617 " ..
 	"1328825 1328826 1328827 1328829 1328891 1328904 1328911 1328913 1329328 1330741 1330746 1330763 1330765 " ..
 	"1331079 1331089 1331092 1334295 1335330")
+
+-- Buffs the classes cast on themselves, on others or on the group, by class: the icons to choose
+-- from for the Rest & Buffs tab (Core/Options.lua). One rank of each; no forms, stances or tracking.
+-- Of those of a class with the same icon only the strongest is here (Ice Armor, not Frost Armor);
+-- different classes keep theirs, so that each one finds its own buffs.
+AM.CLASS_BUFF_ICONS = {
+	{ class = "DRUID", ids = { 21849, 467, 774, 8936, 2893, 29166, 22812, 16689, 17007 } },
+	{ class = "HUNTER", ids = { 13165, 13163, 5118, 13159, 13161, 20043, 1299346 } },
+	{ class = "MAGE", ids = { 1459, 23028, 7302, 6117, 604, 1008, 11426, 1463 } },
+	{ class = "PALADIN", ids = { 19740, 19742, 20217, 25782, 25894, 25898, 1022, 1044, 6940, 465, 7294, 19746, 19876, 19888, 19891 } },
+	{ class = "PRIEST", ids = { 1243, 21562, 14752, 27681, 976, 27683, 588, 17, 139, 6346, 1706, 10060, 2652, 18137 } },
+	{ class = "SHAMAN", ids = { 324, 131, 546, 8075, 8071, 8512, 8835, 5675 } },
+	{ class = "WARLOCK", ids = { 706, 5697, 132, 6307 } },
+	{ class = "WARRIOR", ids = { 6673 } },
+}

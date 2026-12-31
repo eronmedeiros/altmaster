@@ -378,7 +378,6 @@ local function Create(panel)
 		xOffset = ICON_W,
 		rowHeight = AM.CHAR_ROW_HEIGHT,
 		columns = COLS,
-		defaultSort = { key = "net", desc = true },
 		tieBreak = function(a, b) return (a.char.name or "") < (b.char.name or "") end,
 		initRow = InitRow,
 		fillRow = FillRow,

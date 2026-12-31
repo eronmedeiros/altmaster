@@ -15,7 +15,7 @@ local MODULES = {
 	} },
 	{ key = "professions", title = "Professions", tab = "Professions tab", lines = {
 		"Profession levels of every character, primary and secondary.",
-		"The profession window of offline characters, with their recipes, filters and reagents.",
+		"The profession window of offline characters, with a tab per profession, recipes, filters and reagents.",
 		"Reagents from All Characters: how many of each reagent all your characters own.",
 		"Recipe tooltips: which characters know a recipe or can learn it.",
 	} },

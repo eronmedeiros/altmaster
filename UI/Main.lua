@@ -11,7 +11,8 @@ AM.sidePages = {}
 local PANEL_MODULE = { characters = "general", rest = "general", professions = "professions", inventory = "inventory", guild = "guild", gold = "gold" }
 
 -- Registers a tab with the characters' data, in the order of the .toc file.
--- def = { key=, label=, icon=, create=function(panel), refresh=function(panel) }
+-- def = { key=, label=, icon= texture or function returning it (or nil and a tabard design), create=function(panel), refresh=function(panel),
+--   onOpen= optional function, called before the page is shown in place of another one }
 function AM:RegisterPanel(def)
 	def.module = def.module or PANEL_MODULE[def.key]
 	table.insert(self.panelOrder, def)
@@ -23,6 +24,36 @@ end
 function AM:RegisterSidePage(def)
 	def.side = true
 	table.insert(self.sidePages, def)
+end
+
+local function SetTabIcon(def)
+	local tab, icon, design = def.sideTab, def.icon, nil
+	if type(icon) == "function" then icon, design = icon() end
+	if design then
+		-- A guild's tabard (Core/Scanner.lua): its emblem over its background color
+		if not tab.Emblem then
+			tab.Emblem = tab:CreateTexture(nil, "ARTWORK", nil, 1)
+			tab.Emblem:SetTexture("Interface\\GuildFrame\\GuildEmblemsLG_01")
+			tab.Emblem:SetSize(44, 44)
+			tab.Emblem:SetPoint("CENTER", tab.Icon) -- moves with the icon when clicked
+			if tab.Mask then tab.Emblem:AddMaskTexture(tab.Mask) end
+		end
+		tab.Icon:SetColorTexture(unpack(design.background))
+		tab.Emblem:SetVertexColor(unpack(design.emblem))
+		local size = 64 / 1024 -- 16 emblems per row, 64 x 64 each
+		local x, y = (design.style % 16) * size, math.floor(design.style / 16) * size
+		tab.Emblem:SetTexCoord(x, x + size, y, y + size)
+	else
+		tab.Icon:SetTexture(icon)
+	end
+	if tab.Emblem then tab.Emblem:SetShown(design ~= nil) end
+end
+
+-- Called when the icon of a tab is changed in the options, and with each refresh of the window
+function AM:UpdateTabIcons()
+	for _, def in ipairs(self.panelOrder) do
+		if def.sideTab then SetTabIcon(def) end
+	end
 end
 
 local function PanelEnabled(def)
@@ -39,6 +70,7 @@ end
 
 -- Shows one page (a panel or a side page) and marks its tab
 local function ShowPage(def)
+	if def.onOpen and AM.currentPanel ~= def then def.onOpen() end
 	for _, list in ipairs({ AM.panelOrder, AM.sidePages }) do
 		for _, d in ipairs(list) do
 			if d.frame then d.frame:SetShown(d == def) end
@@ -322,9 +354,10 @@ end
 -- Creates the tabs (icon and text, see MarkTab) and the page of each def
 local function CreatePages(f, list)
 	for _, def in ipairs(list) do
-		def.sideTab = AM.CreateSideTab(f, def.icon, def.label, function()
+		def.sideTab = AM.CreateSideTab(f, nil, def.label, function()
 			ShowPage(def) -- the tab plays the game's tab sound
 		end)
+		SetTabIcon(def)
 		def.bottomTab = CreateFrame("Button", nil, f, "PanelTabButtonTemplate")
 		def.bottomTab:SetText(def.label)
 		PanelTemplates_TabResize(def.bottomTab, 0)
@@ -448,7 +481,9 @@ end
 -- Refreshes the visible tab. "only" restricts the refresh to a specific tab.
 function AM:RefreshUI(only)
 	local f = self.frame
-	if not f or not f:IsShown() or not self.currentPanel then return end
+	if not f or not f:IsShown() then return end
+	self:UpdateTabIcons()
+	if not self.currentPanel then return end
 	if only and self.currentPanel.key ~= only then return end
 
 	local total, count = 0, 0

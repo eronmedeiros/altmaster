@@ -278,3 +278,38 @@ function AM:ShowLegacyWindow(char)
 	frame:Raise()
 	self:LegacyWindowRefresh()
 end
+
+---------------------------------------------------------------------------
+-- The game's Legacy window (Blizzard_LegacySystem), for the logged-in character
+---------------------------------------------------------------------------
+local TREE_PAGE = 3 -- its tabs: rewards, challenges, tree
+local hooked
+
+-- Shows it on the Legacy Tree page, above AltMaster. Returns false when it cannot be opened: in
+-- combat, or before the character has the Legacy system.
+local function ShowGameWindow()
+	if InCombatLockdown() or not ToggleLegacySystemUI then return false end
+	if not (LegacySystemFrame and LegacySystemFrame:IsShown()) then ToggleLegacySystemUI() end
+	local f = LegacySystemFrame
+	if not (f and f:IsShown()) then return false end
+	EventRegistry:TriggerEvent("Legacy.SelectPage", TREE_PAGE)
+	if not hooked then
+		hooked = true
+		f:HookScript("OnHide", function()
+			-- Deferred so the same ESC key press does not also close AltMaster
+			C_Timer.After(0, function()
+				if not f:IsShown() then AM.SetGameWindowAbove("legacy", false) end
+			end)
+		end)
+	end
+	AM.SetGameWindowAbove("legacy", true)
+	if AM.frame then AM.frame:Raise() end
+	f:Raise()
+	return true
+end
+
+-- Logged-in character: the game's own window. Any other one: AltMaster's, from the saved data.
+function AM:OpenLegacy(char)
+	if self:IsCurrent(char) and ShowGameWindow() then return end
+	self:ShowLegacyWindow(char)
+end

@@ -619,6 +619,7 @@ local function Create(panel)
 		function() AM:RefreshUI("inventory") end)
 	sort:SetPoint("TOPLEFT", 0, 0)
 	sort:SetPoint("TOPRIGHT", -14, 0)
+	panel.charSort = sort
 	panel.charList = AM.CreateScrollList(left, 36, CharInitRow, CharFillRow)
 	panel.charList:SetPoint("TOPLEFT", 0, -30)
 	panel.charList:SetPoint("BOTTOMRIGHT", -14, 0)
@@ -728,6 +729,7 @@ end
 
 local function Refresh(panel)
 	-- Character list
+	panel.charSort:Sync()
 	local chars = AM.SortChars(AM:IterateChars(), AltMasterDB.settings.inventoryCharSort)
 	if not AM.inventorySelected or not AltMasterDB.chars[AM.inventorySelected] then
 		AM.inventorySelected = AM.playerGUID

@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.3.0 - 2026-12-31
+
+- **Profession window** of your other characters: side tabs like the game's own window. The first one is the **Overview**, with every profession of the character, its skill and its spells; the others are its professions, one tab each. The window also has the game's size now, and its sounds when it opens and closes. Log in once with each character to record the spells shown in the Overview.
+- **Reagents from All Characters**: a line under the title says how many items those reagents are enough for, in the game's profession window too.
+- The **Professions** tab has a new icon, the one of the Overview in the game's profession window. New option **Tab icon** to use the icon of a profession instead, and another one for the **Rest & Buffs** tab, with every buff the classes can cast. The **Guild Bank** tab can have the tabard of one of your guilds, and then opens with that guild selected. With the white tabard it opens with the first guild of the list.
+- New option **Profession window sounds** (on by default).
+- **Characters tab**: clicking the Legacy column of the logged-in character opens the game's own Legacy window.
+- **Professions tab**: Herbalism, Mining, Skinning and Fishing can be clicked too, and their recipes are recorded (Smelting, camping items...). Open each one once with the character to record them: until then they have an orange `*`.
+- **Characters tab**: sorted by level, highest first, instead of last login, until you pick another column.
+- New option **Default sort** for the Characters, Rest & Buffs, Professions, Inventory and Gold tabs, each in its own page of the options. Right-click the column titles to go back to it.
+- **Professions tab**: the row is now highlighted with the mouse anywhere on it, also over the professions. Those that can be hovered or clicked still light up on their own.
+
 ## 2.2.0 - 2026-12-30
 
 - New tab **Rest & Buffs**: experience and rested XP, now together with the active buffs of every character. Each world buff that some character has gets its own column with the time left (Dragonslayer, Warchief's Blessing / Might of Stormwind, Spirit of Zandalar, Songflower, Dire Maul, Darkmoon Faire...), and the other buffs are shown as icons. Log in once with each character to record its buffs.

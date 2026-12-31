@@ -4,7 +4,9 @@
 -- so this window rebuilds it from the recipes saved for the character. Layout, art and
 -- recipe list follow the game's own World of Warcraft Forever profession window
 -- (Blizzard_Professions "Camelot" variant):
---   * 782x594 portrait frame, rank bar at the top
+--   * 673x594 portrait frame with side tabs: the Overview first (Windows/ProfessionOverview.lua),
+--     then one tab per profession of the character, in the game's order
+--   * rank bar at the top
 --   * recipe list (304 wide): search box + filter dropdown (Has Skill Up, Have Materials,
 --     Slots), collapsible categories/sub-categories, skill-up icons, [N] craftable count
 --   * recipe form: circular output icon, name, description, reagents in two columns as
@@ -15,12 +17,14 @@
 local _, AM = ...
 
 local LIST_W = 304
+local FORM_W, FORM_H = 360, 484
 
 local frame
 local state = {
 	search = "",
 	collapsed = {},  -- category key -> true
 	selected = nil,  -- recipe ID
+	overview = false, -- the Overview tab is selected
 	skillUp = false, -- "Has Skill Up"
 	makeable = false, -- "Have Materials"
 	hiddenSlots = {}, -- slot name -> true when unchecked in "Slots"
@@ -483,7 +487,7 @@ local function CreateSchematicForm(parent)
 
 	form.OutputSubText = body:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 	form.OutputSubText:SetPoint("TOPLEFT", form.OutputText, "BOTTOMLEFT", 0, -5)
-	form.OutputSubText:SetWidth(300)
+	form.OutputSubText:SetWidth(240)
 	form.OutputSubText:SetJustifyH("LEFT")
 
 	form.Description = body:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall2")
@@ -494,18 +498,21 @@ local function CreateSchematicForm(parent)
 
 	-- This character's reagents, then the same reagents counted over every saved character
 	form.Reagents = AM.CreateReagentSection(body, L.reagents, "rows")
-	form.OtherReagents = AM.CreateReagentSection(body, AM.L_OTHER_REAGENTS, "rows")
+	form.OtherReagents = AM.CreateReagentSection(body, AM.L_OTHER_REAGENTS, "rows", true)
 
-	-- Where the game has the Create buttons: what this character can do with its own bags + bank
-	form.Craftable = body:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	form.Craftable:SetPoint("BOTTOMLEFT", 30, 16)
+	-- Where the game has the Create buttons, under the form: what this character can do with its
+	-- own bags + bank
+	form.Craftable = form:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	form.Craftable:SetPoint("TOPLEFT", form, "BOTTOMLEFT", 10, -11)
+	form.Craftable:SetWidth(FORM_W - 20)
+	form.Craftable:SetWordWrap(false)
 	form.Craftable:SetJustifyH("LEFT")
 
-	-- "Track Recipe" (top right, like the game): adds the recipe's reagents to the objective tracker
+	-- "Track Recipe" (bottom right, like the game): adds the recipe's reagents to the objective tracker
 	local track = CreateFrame("CheckButton", nil, body, "CheckboxWithLabelTemplate")
 	track:SetSize(26, 26)
 	track.Text:SetText(LIGHTGRAY_FONT_COLOR:WrapTextInColorCode(PROFESSIONS_TRACK_RECIPE))
-	track:SetPoint("TOPRIGHT", -(track.Text:GetStringWidth() + 20), -16)
+	track:SetPoint("BOTTOMRIGHT", -(track.Text:GetStringWidth() + 20), 11)
 	track:SetScript("OnClick", function(self)
 		if self.amRecipeID then
 			pcall(C_TradeSkillUI.SetRecipeTracked, self.amRecipeID, self:GetChecked(), false)
@@ -523,7 +530,7 @@ local function CreateSchematicForm(parent)
 
 	form.Empty = form:CreateFontString(nil, "OVERLAY", "GameFontDisable")
 	form.Empty:SetPoint("CENTER")
-	form.Empty:SetWidth(360)
+	form.Empty:SetWidth(FORM_W - 60)
 	return form
 end
 
@@ -612,7 +619,7 @@ local function ShowRecipe(c, p, recipe, owned)
 	form.OtherReagents:Hide()
 	form.PriceInfo:Hide()
 	-- "Reagents from <character>": the counts are that character's, not the logged-in one's
-	form.Reagents.Label:SetWidth(330)
+	form.Reagents.Label:SetWidth(315)
 	form.Reagents.Label:SetWordWrap(false)
 	form.Reagents.Label:SetText(c and string.format(L.reagentsFrom, AM.ColoredName(c)) or L.reagents)
 	form.TrackRecipe:Hide()
@@ -652,7 +659,8 @@ local function ShowRecipe(c, p, recipe, owned)
 	-- First this character's bags + bank, then every saved character's bags + bank + mail.
 	local reagents = Reagents(recipe) or {}
 	local shown = form.Reagents:SetReagents(AM.ReagentList(reagents, function(id) return owned[id] end))
-	form.OtherReagents:SetReagents(AM.ReagentList(reagents, function(id) return AM:CountAllCharacters(id) end))
+	form.OtherReagents:SetReagents(AM.ReagentList(reagents, function(id) return AM:CountAllCharacters(id) end),
+		{ min = recipe.madeMin, max = recipe.madeMax, item = (recipe.itemID or 0) > 0 })
 
 	-- Then Auctionator's lines
 	local priceText = PriceText(recipe, reagents)
@@ -665,7 +673,7 @@ local function ShowRecipe(c, p, recipe, owned)
 		form.PriceInfo:Show()
 	end
 
-	-- The form scrolls when the lists do not fit above the "can craft" line, its last line
+	-- The form scrolls when the lists do not fit above Track Recipe, its last line
 	local last = priceText and form.PriceInfo or form.OtherReagents
 	local top, lowest = form.Body:GetTop(), last:GetBottom()
 	form.Body:SetContentHeight(shown > 0 and top and lowest and top - lowest + 40 or 0, recipe.id)
@@ -690,7 +698,7 @@ end
 -- The game's ProfessionsRankBarTemplate, driven like the game's profession book does it:
 -- ownerManagesEvents = true (it must not follow the live profession) and Update() with the
 -- saved character's professionInfo. That gives the per-profession fill art and animation.
-local function CreateRankBar(parent)
+function AM.CreateProfessionRankBar(parent)
 	local bar = CreateFrame("Frame", nil, parent, "ProfessionsRankBarTemplate")
 	bar.ownerManagesEvents = true -- set before it is first shown (the window starts hidden)
 	-- The template is BACKGROUND strata; the game's crafting page puts it in HIGH like this window
@@ -701,33 +709,119 @@ local function CreateRankBar(parent)
 	end
 	return bar
 end
+local CreateRankBar = AM.CreateProfessionRankBar
+
+---------------------------------------------------------------------------
+-- Side tabs
+---------------------------------------------------------------------------
+local OVERVIEW_ICON = AM.PROFESSIONS_ICON -- UI/Professions.lua
+
+-- The character's professions in the order of the game's tabs: primary ones first
+local SECONDARY_ORDER = { [AM.SKILL.FIRST_AID] = 3, [AM.SKILL.FISHING] = 4, [AM.SKILL.COOKING] = 5 }
+
+function AM.SortedProfessions(c)
+	local list = {}
+	for _, p in pairs(c.profs or {}) do table.insert(list, p) end
+	local function Order(p)
+		-- slot: recorded since 2.3.0
+		return p.slot or SECONDARY_ORDER[p.skillLine] or (p.kind == "primary" and 1 or 6)
+	end
+	table.sort(list, function(a, b)
+		local oa, ob = Order(a), Order(b)
+		if oa ~= ob then return oa < ob end
+		return (a.name or "") < (b.name or "")
+	end)
+	return list
+end
+
+-- Another profession: the search and the slots checked belong to the one shown before
+local function SelectProfession(prof)
+	state.overview = false
+	if frame.prof == prof then return end
+	frame.prof = prof
+	frame.scrollToTop = true
+	state.selected = nil
+	state.search = ""
+	frame.list.SearchBox:SetText("")
+	wipe(state.hiddenSlots)
+end
+
+local function AddTab(icon, label, onClick)
+	local f = frame
+	local tab = AM.CreateSideTab(f, icon, label, onClick)
+	if #f.tabs == 0 then
+		tab:SetPoint("TOPLEFT", f, "TOPRIGHT", 0, -60)
+	else
+		tab:SetPoint("TOPLEFT", f.tabs[#f.tabs], "BOTTOMLEFT", 0, -2)
+	end
+	table.insert(f.tabs, tab)
+	return tab
+end
+
+-- The first tab is the Overview, the others the professions that have a window
+local function RefreshTabs(c)
+	local shown = 1
+	for _, prof in ipairs(AM.SortedProfessions(c)) do
+		if AM.HasProfessionWindow(prof) then
+			shown = shown + 1
+			local tab = frame.tabs[shown] or AddTab(nil, nil, function(self) AM:SelectProfessionTab(self.prof) end)
+			tab.prof, tab.tooltipText = prof, prof.name
+			tab.Icon:SetTexture(prof.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+			tab:SetChecked(not state.overview and prof == frame.prof)
+			tab:Show()
+		end
+	end
+	for i = shown + 1, #frame.tabs do frame.tabs[i]:Hide() end
+	frame.tabs[1]:SetChecked(state.overview)
+end
+
+-- Shows another profession of the same character; nil = the Overview
+function AM:SelectProfessionTab(prof)
+	if prof then SelectProfession(prof) else state.overview = true end
+	self:ProfessionWindowRefresh()
+end
 
 ---------------------------------------------------------------------------
 -- Window
 ---------------------------------------------------------------------------
 local function CreateProfessionWindow()
 	C_AddOns.LoadAddOn("Blizzard_ProfessionsTemplates")
-	local f = AM.CreateChildWindow("AltMasterProfessionFrame", 782, 594, "profession")
+	local f = AM.CreateChildWindow("AltMasterProfessionFrame", 673, 594, "profession")
 	frame = f
+
+	f.tabs = {}
+	local overviewTab = AddTab(OVERVIEW_ICON, TRADE_SKILLS or "Professions", function() AM:SelectProfessionTab(nil) end)
+	f:SetClampRectInsets(0, -math.floor(overviewTab:GetWidth()), 0, 0)
 
 	f.Background = f:CreateTexture(nil, "BACKGROUND", nil, -3)
 	f.Background:SetPoint("TOPLEFT", 3, -21)
 	f.Background:SetPoint("BOTTOMRIGHT", -3, 3)
-	SetAtlasOr(f.Background, "Profession-Background-Template2", false, function(t)
-		t:SetColorTexture(0.06, 0.05, 0.04, 0.95)
-	end)
 
-	f.RankBar = CreateRankBar(f)
+	-- One page for the Overview, one for the selected profession
+	f.overview = AM.CreateProfessionOverview(f)
+	f.overview:SetAllPoints()
+	local page = CreateFrame("Frame", nil, f)
+	page:SetAllPoints()
+	f.craftingPage = page
+
+	f.RankBar = CreateRankBar(page)
 	f.RankBar:SetPoint("TOPLEFT", 110, -40)
 
-	f.list = CreateRecipeList(f)
+	f.list = CreateRecipeList(page)
 	f.list:SetPoint("TOPLEFT", 5, -72)
 	f.list:SetPoint("BOTTOMLEFT", 5, 5)
 	SetupFilterMenu(f.list.FilterDropdown)
 
-	f.form = CreateSchematicForm(f)
+	f.form = CreateSchematicForm(page)
 	f.form:SetPoint("TOPLEFT", f.list, "TOPRIGHT", 2, 0)
-	f.form:SetPoint("BOTTOMRIGHT", -5, 5)
+	f.form:SetSize(FORM_W, FORM_H)
+
+	-- Same sounds as the game's window (option)
+	local function Sound(id)
+		if AltMasterDB.settings.professionSounds then PlaySound(id) end
+	end
+	f:HookScript("OnShow", function() Sound(SOUNDKIT.UI_PROFESSIONS_WINDOW_OPEN) end)
+	f:HookScript("OnHide", function() Sound(SOUNDKIT.UI_PROFESSIONS_WINDOW_CLOSE) end)
 
 	return f
 end
@@ -735,14 +829,8 @@ end
 -- recipeID (optional): the recipe to select and scroll to
 function AM:ShowProfessionWindow(char, prof, recipeID)
 	if not frame then CreateProfessionWindow() end
-	if frame.char ~= char or frame.prof ~= prof then
-		state.selected = nil
-		state.search = ""
-		frame.list.SearchBox:SetText("")
-		wipe(state.hiddenSlots)
-	end
-	frame.char, frame.prof = char, prof
-	if prof.icon then frame:SetPortraitToAsset(prof.icon) end
+	frame.char = char
+	SelectProfession(prof)
 	frame:Show()
 	frame:Raise()
 	if recipeID then
@@ -770,6 +858,19 @@ function AM:ProfessionWindowRefresh()
 		frame.prof = p
 	end
 
+	RefreshTabs(c)
+	frame.overview:SetShown(state.overview)
+	frame.craftingPage:SetShown(not state.overview)
+	SetAtlasOr(frame.Background, state.overview and "Profession-Background-Overview" or "Profession-Background-Template2", false,
+		function(t) t:SetColorTexture(0.06, 0.05, 0.04, 0.95) end)
+	if state.overview then
+		frame:SetPortraitToAsset(OVERVIEW_ICON)
+		frame:SetTitle(string.format("%s - %s", TRADE_SKILLS or "Professions", c.name or "?"))
+		frame.overview:SetChar(c)
+		return
+	end
+	frame:SetPortraitToAsset(p.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+
 	-- "Alchemy - Name (recorded 20m ago)": when the saved recipes were last recorded
 	local title = string.format("%s - %s", p.name or "?", c.name or "?")
 	if p.recipesScanned then
@@ -786,6 +887,10 @@ function AM:ProfessionWindowRefresh()
 	local provider, recipe = BuildTree(p, owned)
 	if recipe then state.selected = recipe.id end
 	frame.list.ScrollBox:SetDataProvider(provider, ScrollBoxConstants.RetainScrollPosition)
+	if frame.scrollToTop then
+		frame.scrollToTop = nil
+		frame.list.ScrollBox:ScrollToBegin(ScrollBoxConstants.NoScrollInterpolation)
+	end
 	frame.list.NoResultsText:SetShown(p.recipes ~= nil and recipe == nil)
 	frame.list.FilterDropdown:ValidateResetState()
 

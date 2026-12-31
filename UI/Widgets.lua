@@ -228,7 +228,8 @@ end
 -- Table with sortable, resizable columns
 ---------------------------------------------------------------------------
 -- def = {
---   id = "characters",             -- widths and sort order are saved under this name
+--   id = "characters",             -- widths and sort order are saved under this name; the default
+--                                  -- order is the option settings.defaultSort[id] (a column key)
 --   xOffset = 24,                  -- space before the first column (e.g. a class icon)
 --   rowHeight = 24,
 --   columns = {
@@ -240,7 +241,6 @@ end
 --       shown = function() return bool end,           -- column hidden while it returns false
 --       icon = texture },        -- shown above the title (t:SetIconTitles sets the height; t:SetColumnIcon changes it)
 --   },
---   defaultSort = { key =, desc = },
 --   tieBreak = function(a, b) end,   -- order of entries with equal values
 --   initRow = function(row) end,     -- row.cells[columnKey] already exist
 --   fillRow = function(row, entry) end,
@@ -249,6 +249,12 @@ end
 -- with the next column, right-click the header to restore the default widths and order.
 -- The columns always fill the table's width, keeping their proportions.
 local SORT_ARROW = "Interface\\Buttons\\UI-SortArrow"
+
+-- Forgets the order chosen by clicking a title, so the table goes back to its default one
+function AM.ResetTableSort(id)
+	local saved = AltMasterDB.settings.columns and AltMasterDB.settings.columns[id]
+	if saved then saved.sort, saved.desc = nil, nil end
+end
 
 function AM.CreateTable(parent, def)
 	local t = { def = def, version = 0, data = {} }
@@ -314,9 +320,13 @@ function AM.CreateTable(parent, def)
 
 	function t:SortState()
 		local saved = Saved()
-		local key = saved.sort or (def.defaultSort and def.defaultSort.key)
-		local desc = saved.sort and saved.desc or (not saved.sort and def.defaultSort and def.defaultSort.desc)
-		return key, desc and true or false
+		if saved.sort then return saved.sort, saved.desc and true or false end
+		-- The default column, in the direction its first click gives
+		local key = AltMasterDB.settings.defaultSort[def.id]
+		for _, col in ipairs(cols) do
+			if col.key == key then return key, col.descFirst and true or false end
+		end
+		return key, false
 	end
 
 	local function LayoutRow(row)
@@ -1276,7 +1286,8 @@ function AM.SortChars(chars, mode)
 	return chars
 end
 
--- Dropdown that picks the list order; the choice is saved in AltMasterDB.settings[settingKey]
+-- Dropdown that picks the list order; the choice is saved in AltMasterDB.settings[settingKey].
+-- dropdown:Sync() follows a change made in the options.
 function AM.CreateCharSortDropdown(parent, settingKey, modes, onChange)
 	local dropdown = CreateFrame("DropdownButton", nil, parent, "WowStyle1DropdownTemplate")
 	dropdown:SetupMenu(function(_, root)
@@ -1285,9 +1296,17 @@ function AM.CreateCharSortDropdown(parent, settingKey, modes, onChange)
 				function() return AltMasterDB.settings[settingKey] == mode end,
 				function()
 					AltMasterDB.settings[settingKey] = mode
+					dropdown.shownValue = mode
 					onChange()
 				end)
 		end
 	end)
+	dropdown.shownValue = AltMasterDB.settings[settingKey]
+	function dropdown:Sync()
+		local value = AltMasterDB.settings[settingKey]
+		if self.shownValue == value then return end
+		self.shownValue = value
+		self:GenerateMenu()
+	end
 	return dropdown
 end

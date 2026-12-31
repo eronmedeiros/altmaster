@@ -65,6 +65,65 @@ local function ColumnOption(key, label, what, panel, tab)
 		onChange = function() AM:RefreshUI(panel or "characters") end }
 end
 
+-- Column a table is sorted by until the player clicks a title. id: the table's (UI/Widgets.lua), also
+-- its tab's key; columns: { { value = column key, label= }, ... }
+local function DefaultSorts() return AltMasterDB.settings.defaultSort end
+local function SortOption(id, dependsOn, tab, default, columns)
+	for _, column in ipairs(columns) do
+		if column.value == default then column.label = column.label .. " (default)" end
+	end
+	return { kind = "dropdown", tbl = DefaultSorts, key = id, variable = "AltMaster_defaultSort_" .. id, default = default,
+		dependsOn = dependsOn, label = "Default sort",
+		choices = function() return columns end,
+		tooltip = "Order of the characters in the " .. tab .. " tab. Clicking a column title there changes the order until you right-click the titles, which brings this one back. Choosing another order here also replaces the one you clicked.",
+		onChange = function()
+			AM.ResetTableSort(id)
+			AM:RefreshUI(id)
+		end }
+end
+
+-- Icons of the Rest & Buffs and Professions tabs
+local function IconLabel(icon, text) return string.format("|T%s:16:16:0:0:64:64:5:59:5:59|t %s", tostring(icon), text) end
+
+local function BuffIconChoices()
+	local list = {}
+	for _, group in ipairs(AM.CLASS_BUFF_ICONS) do -- Core/BuffData.lua
+		local color = RAID_CLASS_COLORS[group.class]
+		for _, id in ipairs(group.ids) do
+			local info = C_Spell.GetSpellInfo(id)
+			if info then
+				local name = color and color:WrapTextInColorCode(info.name) or info.name
+				table.insert(list, { value = id, label = IconLabel(info.iconID, name) .. (id == 1243 and " (default)" or "") })
+			end
+		end
+	end
+	return list
+end
+
+local function ProfessionIconChoices()
+	local list = { { value = 0, label = IconLabel(AM.PROFESSIONS_ICON, "All professions (default)") } }
+	for _, def in ipairs(AM.ProfessionIcons()) do -- UI/Professions.lua
+		table.insert(list, { value = def.id, label = IconLabel(def.icon, def.label) })
+	end
+	return list
+end
+
+local function GuildIconChoices()
+	local list = { { value = "", label = IconLabel("Interface\\Icons\\INV_Shirt_GuildTabard_01", "White tabard (default)") } }
+	local chosen, found = AltMasterDB.settings.guildIcon, false
+	for _, guild in ipairs(AM.CharacterGuilds()) do -- UI/Guild.lua
+		found = found or guild.key == chosen
+		local recorded = guild.bank and guild.bank.tabard
+		table.insert(list, { value = guild.key, label = string.format("%s |cff808080%s|r%s", guild.name, guild.realm or "",
+			recorded and "" or " |cff808080(tabard not recorded)|r") })
+	end
+	-- No character is in the chosen guild any more: the tab shows the white tabard
+	if chosen ~= "" and not found then
+		table.insert(list, { value = chosen, label = "White tabard |cff808080(left the chosen guild)|r" })
+	end
+	return list
+end
+
 -- Size of one kind of window, picked from a list: a slider resized the window under the mouse
 -- while it was being dragged
 local SCALE_CHOICES = {}
@@ -183,6 +242,13 @@ AM.OPTION_PAGES = {
 	} },
 
 	{ key = "characters", title = "Characters", module = "general", items = {
+		SortOption("characters", "general", "Characters", "level", {
+			{ value = "name", label = "Name" },
+			{ value = "level", label = "Level" },
+			{ value = "zone", label = "Location" },
+			{ value = "gold", label = "Gold" },
+			{ value = "lastSeen", label = "Last login" },
+		}),
 		-- One menu in the AltMaster window; a header and a check box each in the game's Options window
 		{ kind = "multi", label = "Columns shown", dependsOn = "general", items = {
 			ColumnOption("location", "Location", "the Location column (click it to see the character on the world map)"),
@@ -204,6 +270,16 @@ AM.OPTION_PAGES = {
 	} },
 
 	{ key = "rest", title = "Rest & Buffs", module = "general", items = {
+		{ kind = "dropdown", tbl = Settings_, key = "restIcon", default = 1243, label = "Tab icon", dependsOn = "general",
+			choices = BuffIconChoices,
+			tooltip = "Icon of the Rest & Buffs tab of the AltMaster window: any of the buffs the classes can cast, in the color of the class. Tabs at the bottom have no icon.",
+			onChange = function() AM:UpdateTabIcons() end },
+		SortOption("rest", "general", "Rest & Buffs", "fullIn", {
+			{ value = "name", label = "Name" },
+			{ value = "level", label = "Level" },
+			{ value = "rested", label = "Rested" },
+			{ value = "fullIn", label = "Full in" },
+		}),
 		{ kind = "multi", label = "Columns shown", dependsOn = "general", items = {
 			ColumnOption("experience", "Experience", "the Experience, Rested and Full in columns (XP bar, rested XP and the time until fully rested). They are hidden when every character is at the maximum level", "rest", "Rest & Buffs"),
 			ColumnOption("worldBuffs", "World buffs", "one column per world buff that some character has, with its time left", "rest", "Rest & Buffs"),
@@ -212,11 +288,22 @@ AM.OPTION_PAGES = {
 	} },
 
 	{ key = "professions", title = "Professions", module = "professions", items = {
+		{ kind = "dropdown", tbl = Settings_, key = "professionsIcon", default = 0, label = "Tab icon", dependsOn = "professions",
+			choices = ProfessionIconChoices,
+			tooltip = "Icon of the Professions tab of the AltMaster window: the one of the Overview tab in the game's profession window, or the one of a profession. Tabs at the bottom have no icon.",
+			onChange = function() AM:UpdateTabIcons() end },
+		SortOption("professions", "professions", "Professions", "level", {
+			{ value = "name", label = "Name" },
+			{ value = "level", label = "Level" },
+		}),
 		{ kind = "checkbox", tbl = Settings_, key = "professionNames", default = false, dependsOn = "professions",
 			label = "Show profession names in the columns",
 			tooltip = "Professions tab: writes the name of each profession under its icon in the column titles. Turned off, hover an icon to see the name.",
 			onChange = function() AM:RefreshUI("professions") end },
 		{ kind = "header", label = "Profession window" },
+		{ kind = "checkbox", tbl = Settings_, key = "professionSounds", default = true, dependsOn = "professions",
+			label = "Profession window sounds",
+			tooltip = "Plays the sounds of the game's profession window when the one of your other characters opens and closes. The game's own window is not changed." },
 		{ kind = "checkbox", tbl = Settings_, key = "nativeOtherReagents", default = true, dependsOn = "professions",
 			label = "Reagents from All Characters in the game's window",
 			tooltip = "Adds the \"Reagents from All Characters\" list to the game's own profession window. Also needs the Inventory module, which records the items.",
@@ -232,6 +319,16 @@ AM.OPTION_PAGES = {
 	} },
 
 	{ key = "inventory", title = "Inventory", module = "inventory", items = {
+		{ kind = "dropdown", tbl = Settings_, key = "inventoryCharSort", default = "name", label = "Default sort", dependsOn = "inventory",
+			choices = function()
+				return {
+					{ value = "name", label = "Name (default)" },
+					{ value = "level", label = "Level" },
+					{ value = "free", label = "Free bag space" },
+				}
+			end,
+			tooltip = "Order of the character list in the Inventory tab. Same as the menu above that list.",
+			onChange = function() AM:RefreshUI("inventory") end },
 		{ kind = "dropdown", tbl = Settings_, key = "inventoryGroup", default = "location", label = "Group items by", dependsOn = "inventory",
 			choices = function()
 				return {
@@ -260,6 +357,10 @@ AM.OPTION_PAGES = {
 	} },
 
 	{ key = "guild", title = "Guild Bank", module = "guild", items = {
+		{ kind = "dropdown", tbl = Settings_, key = "guildIcon", default = "", label = "Tab icon", dependsOn = "guild",
+			choices = GuildIconChoices,
+			tooltip = "Icon of the Guild Bank tab of the AltMaster window: a white tabard, or the tabard of one of your characters' guilds, which is then the one selected when the tab is opened (with the white tabard, the first of the list). It goes back to the white one when none of your characters is in that guild any more. A tabard is recorded when you log in with a character of the guild. Tabs at the bottom have no icon.",
+			onChange = function() AM:UpdateTabIcons() end },
 		{ kind = "dropdown", tbl = Settings_, key = "guildGroup", default = "tab", label = "Group items by", dependsOn = "guild",
 			choices = function()
 				return {
@@ -283,6 +384,14 @@ AM.OPTION_PAGES = {
 	} },
 
 	{ key = "gold", title = "Gold", module = "gold", items = {
+		SortOption("gold", "gold", "Gold", "net", {
+			{ value = "name", label = "Name" },
+			{ value = "earned", label = "Earned" },
+			{ value = "spent", label = "Spent" },
+			{ value = "net", label = "Result" },
+			{ value = "transfers", label = "Transfers" },
+			{ value = "balance", label = "Balance" },
+		}),
 		{ kind = "checkbox", tbl = Settings_, key = "goldTransfers", default = true, dependsOn = "gold",
 			label = "Count transfers between your characters",
 			tooltip = "Gold moved between your characters counts as spent by the one that sends it and as earned by the one that gets it. Turned off, it is only shown apart (Transfers column) and is not part of Earned, Spent and Result.",

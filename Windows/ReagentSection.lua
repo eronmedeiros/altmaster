@@ -17,10 +17,10 @@ local SLOT_W, SLOT_H = 160, 50 -- Forever reagent slot (Camelot override: 160 wi
 
 -- Slot positions inside a section (both two slots per row)
 --   rows:     AltMaster's window
---   gridRows: the game's profession window (the game's slot spacing); nameCut leaves room for
---             the form's scroll bar
+--   gridRows: the game's profession window (the game's slot spacing)
+-- nameCut leaves room for the form's scroll bar
 local LAYOUTS = {
-	rows = { x = 0, top = 16, stepX = SLOT_W + 10, stepY = SLOT_H, stride = 2 },
+	rows = { x = 0, top = 16, stepX = SLOT_W + 5, stepY = SLOT_H, stride = 2, nameCut = 8 },
 	gridRows = { labelHeight = 20, x = 1, top = 20, stepX = SLOT_W + 5, stepY = SLOT_H - 5, stride = 2, nameCut = 8 },
 }
 
@@ -100,17 +100,37 @@ end
 -- Section
 ---------------------------------------------------------------------------
 local SectionMixin = {}
+local NOTE_H = 14 -- line under the label, in the sections that have it
+
+-- "Enough to create 12 items": what the listed reagents are enough for.
+-- made: { min=, max=, item = whether an item is created } per craft (enchantments create none)
+local function EnoughText(list, made)
+	local times
+	for _, r in ipairs(list) do
+		local n = math.floor(r.have / math.max(1, r.need))
+		if not times or n < times then times = n end
+	end
+	times = times or 0
+	if not made.item then return string.format("Enough to craft %d %s", times, times == 1 and "time" or "times") end
+	local low = times * math.max(1, made.min or 1)
+	local high = times * math.max(1, made.max or made.min or 1)
+	if high > low then return string.format("Enough to create %d-%d items", low, high) end
+	return string.format("Enough to create %d %s", low, low == 1 and "item" or "items")
+end
 
 -- list: { { id=, have=, need= }, ... }. Hides the section when the list is empty.
-function SectionMixin:SetReagents(list)
+-- made: for the note under the label (see EnoughText), in a section created with it
+function SectionMixin:SetReagents(list, made)
 	local l = self.layout
+	local top = l.top + (self.Note and NOTE_H or 0)
+	if self.Note then self.Note:SetText(made and EnoughText(list, made) or "") end
 	for i, r in ipairs(list) do
 		local slot = self.slots[i]
 		if not slot then
 			slot = CreateSlot(self)
 			slot.Name:SetWidth(SLOT_W - 52 - (l.nameCut or 0))
 			local row, col = math.floor((i - 1) / l.stride), (i - 1) % l.stride
-			slot:SetPoint("TOPLEFT", l.x + col * l.stepX, -l.top - row * l.stepY)
+			slot:SetPoint("TOPLEFT", l.x + col * l.stepX, -top - row * l.stepY)
 			self.slots[i] = slot
 		end
 		FillSlot(slot, r)
@@ -119,12 +139,13 @@ function SectionMixin:SetReagents(list)
 
 	local n = #list
 	local columns = math.min(n, l.stride)
-	self:SetSize(math.max(1, l.x + (columns - 1) * l.stepX + SLOT_W), l.top + math.ceil(n / l.stride) * l.stepY)
+	self:SetSize(math.max(1, l.x + (columns - 1) * l.stepX + SLOT_W), top + math.ceil(n / l.stride) * l.stepY)
 	self:SetShown(n > 0)
 	return n
 end
 
-function AM.CreateReagentSection(parent, labelText, layoutName)
+-- withNote: a small grey line under the label says how many items the reagents are enough for
+function AM.CreateReagentSection(parent, labelText, layoutName, withNote)
 	local s = CreateFrame("Frame", nil, parent)
 	Mixin(s, SectionMixin)
 	s.layout = LAYOUTS[layoutName] or LAYOUTS.rows
@@ -134,6 +155,11 @@ function AM.CreateReagentSection(parent, labelText, layoutName)
 	s.Label:SetJustifyH("LEFT")
 	if s.layout.labelHeight then s.Label:SetSize(180, s.layout.labelHeight) end
 	s.Label:SetText(labelText)
+	if withNote then
+		s.Note = s:CreateFontString(nil, "BACKGROUND", "GameFontDisableSmall")
+		s.Note:SetPoint("TOPLEFT", 0, -(s.layout.top - 2))
+		s.Note:SetJustifyH("LEFT")
+	end
 	s:Hide()
 	return s
 end
@@ -289,7 +315,9 @@ local function UpdateNativeSection()
 	end
 
 	local list = AM.ReagentList(BasicReagents(recipeInfo.recipeID), function(id) return AM:CountAllCharacters(id) end)
-	local n = s:SetReagents(list)
+	local schematic = AM.ReadSchematic(recipeInfo.recipeID)
+	local n = s:SetReagents(list, schematic and { min = schematic.madeMin, max = schematic.madeMax,
+		item = (schematic.outputItemID or 0) > 0 })
 	if n == 0 then return end
 
 	-- Below the game's reagents (Auctionator's lines go below it)
@@ -316,7 +344,7 @@ local function SetupNative()
 	nativeForm = form
 	nativeBody = AM.CreateFormBody(form)
 	nativeBody.OnMoved = OnNativeMoved
-	native = AM.CreateReagentSection(nativeBody, AM.L_OTHER_REAGENTS, "gridRows")
+	native = AM.CreateReagentSection(nativeBody, AM.L_OTHER_REAGENTS, "gridRows", true)
 	for _, key in ipairs(CONTENT) do
 		if form[key] then form[key]:SetParent(nativeBody) end
 	end

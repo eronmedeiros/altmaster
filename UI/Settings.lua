@@ -179,6 +179,7 @@ local function CreateDropdownRow(item)
 	dropdown:SetWidth(240)
 	dropdown:SetPoint("LEFT", row, "CENTER", -6, 0)
 	dropdown:SetupMenu(function(_, root)
+		root:SetScrollMode(400) -- long lists scroll
 		for _, choice in ipairs(item.choices()) do
 			root:CreateRadio(choice.label, function() return AM.GetOption(item) == choice.value end,
 				function() AM.SetOption(item, choice.value) end)

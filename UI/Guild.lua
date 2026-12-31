@@ -56,6 +56,29 @@ local function CollectGuilds()
 	return guilds, byKey
 end
 
+-- The guilds to choose from for this tab's icon (Core/Options.lua), those of the characters:
+-- { { key=, name=, realm=, bank=, chars= }, ... }
+function AM.CharacterGuilds()
+	return (CollectGuilds())
+end
+
+-- Key of the guild chosen for this tab's icon; nil when none is, or no character is in it any more
+local function IconGuild()
+	local key = AltMasterDB.settings.guildIcon
+	if key == "" then return nil end
+	for _, c in pairs(AltMasterDB.chars) do
+		if AM.GuildKey(c) == key then return key end
+	end
+end
+
+-- The chosen guild's tabard, or the white one (also when its tabard is not recorded)
+local function TabIcon()
+	local key = IconGuild()
+	local g = key and AM:GetGuild(key)
+	if g and g.tabard then return nil, g.tabard end
+	return TABARD_ICON
+end
+
 local function GuildTitle(guild)
 	return "|cff40c040<" .. guild.name .. ">|r"
 end
@@ -113,6 +136,16 @@ local function SelectGuild(key)
 	AM.guildSelected = key
 	state.allGuilds = false
 	AM:RefreshUI("guild")
+end
+
+-- The tab opens with the guild of its icon; with the white tabard, with the first one of the list
+local function OnOpen()
+	local key = IconGuild()
+	if not key then
+		local first = CollectGuilds()[1]
+		key = first and first.key
+	end
+	if key then SelectGuild(key) end
 end
 
 local function ListInitRow(row)
@@ -753,9 +786,8 @@ end
 local function Refresh(panel)
 	local guilds, byKey = CollectGuilds()
 	if not byKey[AM.guildSelected or ""] then
-		-- First time, or the guild is gone: the logged-in character's guild, else the first one
-		local own = AM.GuildKey(AltMasterDB.chars[AM.playerGUID])
-		AM.guildSelected = own or (guilds[1] and guilds[1].key)
+		-- The guild is gone: the first one
+		AM.guildSelected = guilds[1] and guilds[1].key
 		wipe(state.hidden)
 	end
 	panel.guildList:SetList(guilds)
@@ -839,5 +871,5 @@ local function Refresh(panel)
 	end
 end
 
-AM:RegisterPanel({ key = "guild", label = "Guild Bank", icon = "Interface\\Icons\\INV_Shirt_GuildTabard_01",
+AM:RegisterPanel({ key = "guild", label = "Guild Bank", icon = TabIcon, onOpen = OnOpen,
 	create = Create, refresh = Refresh })

@@ -257,7 +257,6 @@ local function Create(panel)
 		xOffset = ICON_W,
 		rowHeight = ROW_H,
 		columns = COLS,
-		defaultSort = { key = "fullIn", desc = false },
 		tieBreak = TieBreak,
 		initRow = InitRow,
 		fillRow = FillRow,
@@ -299,5 +298,5 @@ local function Refresh(panel)
 		or "No character has a world buff: each one gets its own column here. Orange = outside a rested area (4x slower).")
 end
 
-AM:RegisterPanel({ key = "rest", label = "Rest & Buffs", icon = "Interface\\Icons\\Spell_Holy_WordFortitude",
+AM:RegisterPanel({ key = "rest", label = "Rest & Buffs", icon = function() return C_Spell.GetSpellTexture(AltMasterDB.settings.restIcon) or "Interface\\Icons\\Spell_Holy_WordFortitude" end,
 	create = Create, refresh = Refresh })

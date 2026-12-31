@@ -38,17 +38,17 @@ ESC closes one window at a time: the profession window first, then the AltMaster
 - **Click** a column title to sort by it; click again to reverse. An arrow marks the sorted column.
 - **Drag** the right edge of a column title to move the border with the next column (one grows, the other shrinks).
 - The columns always fill the table: when the window is resized they grow or shrink together, keeping their proportions.
-- **Right-click** the titles to restore the default widths and order.
+- **Right-click** the titles to restore the default widths and order. The default order of each tab is chosen in the options (**Default sort**).
 - Widths and sort order are saved per tab.
 
 ### Characters tab
 - Guild name and rank under each character's name (recorded at login and when the guild or rank changes).
 - Level, location (with an icon in a rested area), gold (starting at the highest coin that is not zero: `2g 0s 11c`, `3s 0c`, `11c`), and time since last login (`2mo 3d 4h 15m`).
 - Click a **location** to open the world map there: the character's face glows at the place where it was last seen (the last place outdoors, if it is in an instance), even when the faces are hidden on the map. Not available in combat.
-- Sorted by last login until you pick another column.
+- Sorted by level, highest first, until you pick another column (or another **Default sort** in the options).
 - **Mail**: number of letters waiting, with a dot colored by the letter that expires first: **red** under 3 days, **yellow** up to 14 days, **green** after that (`-` = empty mailbox, `?` = mailbox not opened yet). The tooltip shows when it expires; sorting puts the most urgent first. The Inventory tab's mail badge uses the same colors.
 - **Talents**: icon of the tree with the most points and the points per tree (e.g. `31/20/0`). Click it to open the Talents window.
-- **Legacy**: points spent in each Legacy tree (e.g. `2/7/0`). Characters with Legacy Points waiting to be spent are flagged: green background, `+N` and a mark. Points are earned by the whole account, so a new one shows on every character, even those that have not logged in since. The tooltip shows the Legacy level and the points spent in each Legacy tree. Click it to open the Legacy window.
+- **Legacy**: points spent in each Legacy tree (e.g. `2/7/0`). Characters with Legacy Points waiting to be spent are flagged: green background, `+N` and a mark. Points are earned by the whole account, so a new one shows on every character, even those that have not logged in since. The tooltip shows the Legacy level and the points spent in each Legacy tree. Click it to open the Legacy window (the game's own window for the logged-in character).
 - **Transmog**: read-only checkbox, checked when transmog is enabled for that character (`?` until recorded). The game has no way for addons to ask for it, so it is read from the transmog NPC: talking to it with the character records the state (the NPC offers "enable" while it is off and "disable" while it is on), and picking either option updates it right away.
 - Click a row to open that character's **Character Info** window; right-click to open its inventory; **Shift-click** to remove the character (asks first; the logged-in character cannot be removed).
 
@@ -66,11 +66,10 @@ ESC closes one window at a time: the profession window first, then the AltMaster
 - Guild name and rank under each character's name, like the Characters tab (same row height).
 - One column per profession, with its icon: crafting professions first, then gathering, then secondary, each group in alphabetical order. Hover an icon to see the name, or turn on **Show profession names in the columns** in the options. Characters that have the profession show their skill level / max.
 - **Search** (top right, like in the Inventory and Guild Bank tabs): type the name of an item to see which characters can craft it. Each result shows the item, the character and its skill; click it to open that character's profession window on the recipe (the game's own window for the logged-in character). Only recorded recipes are found (see `*` below).
-- Gathering professions (Herbalism, Mining, Skinning, Fishing) show the level only.
-- **Click** a crafting profession:
+- **Click** a profession, gathering ones included (they have recipes too, like Smelting or the Fish Bowl):
   - logged-in character: opens the game's own profession window, shown above AltMaster;
-  - other characters: opens AltMaster's profession window, rebuilt from the saved recipes (the server only answers profession links of online characters). It follows the game's Forever profession window: same size and art, rank bar, recipe list with search and the **Filter** dropdown (**Has Skill Up**, **Have Materials**, **Slots**), collapsible categories and sub-categories in the game's order, skill-up icons and `[N]` craftable count, and a recipe form with the created item, description and reagents shown as `have/need Name` under **Reagents from <character>** (the character whose profession is shown, so the counts are clearly its own), followed by **Reagents from All Characters** (see below). The form also has **Track Recipe**, and with [Auctionator](https://www.curseforge.com/wow/addons/auctionator) installed it shows the same **To Craft** / **Profit** lines Auctionator adds to the game's window, from Auctionator's price data. "Have Materials" and the counts use that character's bags + bank; difficulty and skill-up icons are as of the last time the profession was opened on that character.
-- **Reagents from All Characters**: a second reagent list, drawn exactly like the game's **Reagents**, where `have` is the total of every saved character (bags + bank + mail, the logged-in character included). Hover a reagent to see each character's count. It is shown in two places:
+  - other characters: opens AltMaster's profession window, rebuilt from the saved recipes (the server only answers profession links of online characters). It follows the game's Forever profession window: same size and art, side tabs (**Overview** with every profession of the character, then one tab per profession, so you can go from one to another without leaving the window), rank bar, recipe list with search and the **Filter** dropdown (**Has Skill Up**, **Have Materials**, **Slots**), collapsible categories and sub-categories in the game's order, skill-up icons and `[N]` craftable count, and a recipe form with the created item, description and reagents shown as `have/need Name` under **Reagents from <character>** (the character whose profession is shown, so the counts are clearly its own), followed by **Reagents from All Characters** (see below). The form also has **Track Recipe**, and with [Auctionator](https://www.curseforge.com/wow/addons/auctionator) installed it shows the same **To Craft** / **Profit** lines Auctionator adds to the game's window, from Auctionator's price data. "Have Materials" and the counts use that character's bags + bank; difficulty and skill-up icons are as of the last time the profession was opened on that character.
+- **Reagents from All Characters**: a second reagent list, drawn exactly like the game's **Reagents**, where `have` is the total of every saved character (bags + bank + mail, the logged-in character included). Hover a reagent to see each character's count. A small grey line under the title says how many items they are enough for ("Enough to create 12 items"). It is shown in two places:
   - the game's own profession window: below the game's reagents, two per row (the game's reagents are arranged the same way, unless turned off in the options) (Auctionator's lines move below it). When it does not fit, the whole recipe panel scrolls (scroll bar or mouse wheel);
   - AltMaster's profession window: below the character's own reagents (the recipe panel scrolls too).
 - An orange `*` means the recipes are not recorded yet: log in with that character and open the profession once.
@@ -155,23 +154,32 @@ Options > AddOns > **AltMaster** (or `/am options`), or the **Settings** side ta
 | Appearance | 3D model of other characters (Character Info window; off = only the logged-in character has one; the model is a generic one) | off |
 | Appearance | Gold precision: smallest coin shown (0g 0s 0c, 0g 0s or 0g), one option each for the total at the top and the Characters, Inventory, Guild Bank and Gold tabs | 0g 0s 0c |
 | Appearance | Window scale (70%–150%), one option per window: AltMaster, Profession, Character Info, Talents, Legacy and Guild | 100% |
+| Characters | Default sort: Name, Level, Location, Gold or Last login | Level |
 | Characters | Columns shown: Location, Gold, Mail, Talents, Legacy points, Respec cost, Transmog, Last login | all |
+| Rest & Buffs | Tab icon: any buff the classes can cast | Power Word: Fortitude |
+| Rest & Buffs | Default sort: Name, Level, Rested or Full in | Full in |
 | Rest & Buffs | Columns shown: Experience, World buffs, Other buffs | all |
 | Characters | Icon in the Talents column | on |
 | Characters | Icon in the Legacy column | on |
+| Professions | Tab icon: the Overview icon of the game's profession window, or a profession | Overview |
+| Professions | Profession window sounds (window of your other characters) | on |
+| Professions | Default sort: Name or Level | Level |
 | Professions | Show profession names in the columns | off |
 | Professions | Reagents from All Characters in the game's profession window | on |
 | Professions | Two reagents per row in the game's profession window (off = the game's layout) | on |
 | Professions | Count mail in Reagents from All Characters | on |
+| Inventory | Default sort of the character list: Name, Level or Free bag space (same as the menu above the list) | Name |
 | Inventory | Group items by: Location, Type or None (same as the tab's Group by menu) | Location |
 | Inventory | Item view: one character (Icons or List) | Icons |
 | Inventory | Item view: All alts (Icons or List) | List |
 | Inventory | Item columns: most items per row (0–30; a wider window shows more, up to this number) | No limit |
 | Inventory | Character list in the mailbox (arrow in the "To:" box, last mailed first) | on |
+| Guild Bank | Tab icon: white tabard, or the tabard of one of your characters' guilds (the tab opens with that guild selected, or with the first of the list for the white tabard; white again when no character is in it any more) | White tabard |
 | Guild Bank | Group items by: Bank tab, Type or None (same as the tab's Group by menu) | Bank tab |
 | Guild Bank | Item view: one guild (Icons or List) | Icons |
 | Guild Bank | Item view: All guilds (Icons or List) | List |
 | Guild Bank | Item columns: most items per row (0–30) | No limit |
+| Gold | Default sort: Name, Earned, Spent, Result, Transfers or Balance | Result |
 | Gold | Count transfers between your characters (part of Earned, Spent and Result) | on |
 | Gold | Chart: days shown (7–90) | 30 |
 | Gold | Chart: weeks shown (4–52) | 12 |
@@ -223,7 +231,7 @@ Data is saved per character when you play it:
 | Position on the world map | Login, zone change and every 10 seconds (not inside instances: the last outdoor position is kept) |
 | Profession levels | Login and on skill change |
 | Transmog on/off | When talking to a transmog NPC |
-| Known recipes | When you open the profession window |
+| Known recipes | When you open the profession window (each profession once) |
 | Class books and gathering blueprints already learned | Login and whenever a spell or recipe is learned |
 | Comprehension skill (untranslated scrolls) | Login and on skill change, with the other skills (General module) |
 | Bags and equipment | Login and on change |
@@ -274,6 +282,7 @@ Open an issue at https://github.com/eronmedeiros/altmaster/issues/new with what 
 | `UI/Settings.lua` | Settings side tab (same options as the game's Options window) |
 | **Windows/** | **Windows opened above the main one** |
 | `Windows/ProfessionWindow.lua` | Profession window for offline characters, modeled on the game's Forever profession window |
+| `Windows/ProfessionOverview.lua` | Overview tab of that window: a card per profession, with its rank bar and spells |
 | `Windows/ReagentSection.lua` | Reagent lists drawn like the game's; adds "Reagents from All Characters" to the game's profession window |
 | `Windows/CharacterWindow.lua` | Character Info window (equipped items) for any character, modeled on the game's Forever Character window |
 | `Windows/CharacterTabs.lua` | The Character Info window's side tabs (Buffs, Reputation, Skills, PvP, Currency, Statistics) and its Stats / Equipment Manager tabs |

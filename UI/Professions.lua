@@ -30,6 +30,9 @@ local GROUPS = {
 	},
 }
 
+-- Icon of the Overview tab in the game's profession window
+AM.PROFESSIONS_ICON = "Interface\\ICONS\\INV_SideTab_Professions_c60"
+
 local PROFESSIONS = {} -- the ones above in column order, each with its column's key
 local owned = {}       -- [skill line] = true when some character has the profession
 
@@ -69,6 +72,25 @@ for _, group in ipairs(GROUPS) do
 	end
 end
 
+-- The icons to choose from for this tab (Core/Options.lua): { { id = skill line, label=, icon= }, ... }
+function AM.ProfessionIcons()
+	local list = {}
+	for _, def in ipairs(PROFESSIONS) do
+		if not def.optional then
+			table.insert(list, { id = def.id, label = def.label, icon = "Interface\\Icons\\" .. def.icon })
+		end
+	end
+	return list
+end
+
+local function TabIcon()
+	local id = AltMasterDB.settings.professionsIcon
+	for _, def in ipairs(AM.ProfessionIcons()) do
+		if def.id == id then return def.icon end
+	end
+	return AM.PROFESSIONS_ICON
+end
+
 local function TieBreak(a, b)
 	if (a.char.level or 0) ~= (b.char.level or 0) then return (a.char.level or 0) > (b.char.level or 0) end
 	return (a.char.name or "") < (b.char.name or "")
@@ -81,7 +103,7 @@ end
 -- Any other character: AltMaster's profession window with the recipes saved for it
 -- (the server only answers profession links of characters that are online).
 function AM:OpenProfession(char, prof)
-	if not prof or prof.gathering then return end
+	if not AM.HasProfessionWindow(prof) then return end
 	if self:IsCurrent(char) and type(prof.skillLine) == "number" then
 		C_TradeSkillUI.OpenTradeSkill(prof.skillLine)
 	else
@@ -141,9 +163,7 @@ local function CellTooltip(cell)
 	GameTooltip:SetOwner(cell, "ANCHOR_RIGHT")
 	GameTooltip:AddLine(p.name)
 	GameTooltip:AddDoubleLine("Skill", string.format("%d / %d", p.rank or 0, p.maxRank or 0), 1, 0.82, 0, 1, 1, 1)
-	if p.gathering then
-		GameTooltip:AddLine("Gathering profession", 0.6, 0.6, 0.6)
-	else
+	if AM.HasProfessionWindow(p) then
 		if p.recipes then
 			GameTooltip:AddDoubleLine("Known recipes", #p.recipes, 1, 0.82, 0, 1, 1, 1)
 			GameTooltip:AddDoubleLine("Updated", AM.FormatAgo(p.recipesScanned), 1, 0.82, 0, 0.7, 0.7, 0.7)
@@ -168,10 +188,16 @@ function CreateCell(row)
 	local hl = cell:CreateTexture(nil, "HIGHLIGHT")
 	hl:SetAllPoints()
 	hl:SetColorTexture(1, 1, 1, 0.08)
-	cell:SetScript("OnEnter", CellTooltip)
-	cell:SetScript("OnLeave", GameTooltip_Hide)
+	-- The row stays highlighted under the cell's own light
+	cell:SetScript("OnEnter", function(self)
+		row.cellHover:Show()
+		CellTooltip(self)
+	end)
+	cell:SetScript("OnLeave", function()
+		row.cellHover:Hide()
+		GameTooltip_Hide()
+	end)
 	cell:SetScript("OnClick", function(self)
-		if not self.prof or self.prof.gathering then return end
 		AM:OpenProfession(self.char, self.prof)
 	end)
 	return cell
@@ -181,6 +207,14 @@ local function InitRow(row)
 	row.classIcon = row:CreateTexture(nil, "ARTWORK")
 	row.classIcon:SetSize(AM.CHAR_ICON_SIZE, AM.CHAR_ICON_SIZE)
 	row.classIcon:SetPoint("LEFT", 3, 0)
+	-- The game turns the row's highlight off while the mouse is over a cell, which is a button of its
+	-- own: this copy of it (AM.CreateScrollList) is shown meanwhile
+	row.cellHover = row:CreateTexture(nil, "OVERLAY", nil, 7)
+	row.cellHover:SetAllPoints()
+	row.cellHover:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+	row.cellHover:SetBlendMode("ADD")
+	row.cellHover:SetAlpha(0.5)
+	row.cellHover:Hide()
 end
 
 local function FillRow(row, entry)
@@ -194,12 +228,13 @@ local function FillRow(row, entry)
 		cell.prof, cell.char = p, c
 		if p then
 			local maxed = p.maxRank and p.rank and p.rank >= p.maxRank
-			local mark = (not p.gathering and not p.recipes) and "|cffff8040*|r" or ""
+			local mark = (AM.HasProfessionWindow(p) and not p.recipes) and "|cffff8040*|r" or ""
 			cell.text:SetText(string.format("%s%d|r|cff808080/%d|r%s", maxed and "|cff20ff20" or "|cffffffff", p.rank or 0, p.maxRank or 0, mark))
 		else
 			cell.text:SetText("")
 		end
-		cell:SetEnabled(p ~= nil)
+		-- An empty cell lets the mouse through, so the row under it is highlighted
+		cell:EnableMouse(p ~= nil)
 	end
 end
 
@@ -305,7 +340,6 @@ local function Create(panel)
 		id = "professions",
 		xOffset = ICON_W,
 		columns = COLS,
-		defaultSort = { key = "level", desc = true },
 		rowHeight = AM.CHAR_ROW_HEIGHT, -- same height as the Characters tab (name, then guild and rank)
 		tieBreak = TieBreak,
 		initRow = InitRow,
@@ -345,7 +379,7 @@ local function Refresh(panel)
 
 	panel.info:SetText("")
 	panel.empty:Hide()
-	panel.hint:SetText("Click a crafting profession to open its window.  |cffff8040*|r = recipes not recorded yet.  Click a column title to sort, drag its edge to resize.")
+	panel.hint:SetText("Click a profession to open its window.  |cffff8040*|r = recipes not recorded yet.  Click a column title to sort, drag its edge to resize.")
 	-- Icons only, or with the name under them (option)
 	local names = AltMasterDB.settings.professionNames and true or false
 	panel.table:SetIconTitles(names, names and 42 or 28)
@@ -364,5 +398,5 @@ local function Refresh(panel)
 	panel.table:SetData(entries)
 end
 
-AM:RegisterPanel({ key = "professions", label = "Professions", icon = "Interface\\Icons\\Trade_BlackSmithing",
+AM:RegisterPanel({ key = "professions", label = "Professions", icon = TabIcon,
 	create = Create, refresh = Refresh })

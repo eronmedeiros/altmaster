@@ -92,13 +92,32 @@ local function NormalizeSkillLine(skillLine, name)
 	return (name and AM.PROFESSION_NAMES[name]) or name
 end
 
+-- Spells of a profession in the spell book (shown in the Overview of the profession window), and
+-- whether the game has a profession window for it: its tabs ask this of the first spell.
+-- Returns nil while the spell book is not ready.
+local function ReadProfessionSpells(count, offset)
+	local spells = {}
+	for i = 1, count or 0 do
+		local info = C_SpellBook.GetSpellBookItemInfo(offset + i, Enum.SpellBookSpellBank.Player)
+		if not info or not info.spellID then return nil end
+		table.insert(spells, info.spellID)
+	end
+	if #spells == 0 then return nil end
+	return spells, C_TradeSkillUI.CanTradeSkillShowCraftingUI(spells[1]) and true or false
+end
+
+-- Whether a saved profession has a profession window (not known yet = yes)
+function AM.HasProfessionWindow(prof)
+	return prof ~= nil and (prof.window ~= false or prof.recipes ~= nil)
+end
+
 function AM:ScanProfessions()
 	local c = self:GetChar()
 	if not c then return end
 	local old = c.profs or {}
 	local new = {}
 
-	local function Add(key, name, icon, rank, maxRank, kind)
+	local function Add(key, name, icon, rank, maxRank, kind, slot, numSpells, spellOffset)
 		if not key or not name then return end
 		local p = old[key] or {}   -- keep previously scanned recipes
 		p.skillLine = key
@@ -107,7 +126,10 @@ function AM:ScanProfessions()
 		p.rank = rank
 		p.maxRank = maxRank
 		p.kind = kind
-		p.gathering = AM.GATHERING[key] or false
+		p.slot = slot -- order of the game's tabs
+		p.gathering = nil -- saved before 2.3.0
+		local ok, spells, window = pcall(ReadProfessionSpells, numSpells, spellOffset)
+		if ok and spells then p.spells, p.window = spells, window end
 		new[key] = p
 	end
 
@@ -116,13 +138,13 @@ function AM:ScanProfessions()
 	for i = 1, select("#", GetProfessions()) do
 		local index = list[i]
 		if index then
-			local name, icon, rank, maxRank, _, _, skillLine = GetProfessionInfo(index)
+			local name, icon, rank, maxRank, numSpells, spellOffset, skillLine = GetProfessionInfo(index)
 			local key = NormalizeSkillLine(skillLine, name)
 			local kind = (i <= 2) and "primary" or "secondary"
 			if key == S.COOKING or key == S.FIRST_AID or key == S.FISHING then
 				kind = "secondary"
 			end
-			Add(key, name, icon, rank, maxRank, kind)
+			Add(key, name, icon, rank, maxRank, kind, i, numSpells, spellOffset)
 		end
 	end
 
@@ -190,7 +212,7 @@ function AM:ScanRecipes()
 
 	self:ScanProfessions()
 	local prof = FindProfession(c, professionID, professionName)
-	if not prof or prof.gathering then return end
+	if not prof then return end
 
 	local recipeIDs = C_TradeSkillUI.GetAllRecipeIDs and C_TradeSkillUI.GetAllRecipeIDs()
 	if not recipeIDs or #recipeIDs == 0 then return end
@@ -872,7 +894,10 @@ function AM:ScanGuildTabard()
 end
 
 for _, ev in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_GUILD_UPDATE", "GUILDTABARD_UPDATE", "GUILD_ROSTER_UPDATE" }) do
-	AM:On(ev, function() AM:Debounce("guildTabard", 3, function() AM:ScanGuildTabard() end) end)
+	AM:On(ev, function() AM:Debounce("guildTabard", 3, function()
+		AM:ScanGuildTabard()
+		AM:UpdateTabIcons() -- the character may have left the guild shown there (UI/Main.lua)
+	end) end)
 end
 
 -- Tab names, icons and which ones this character can view
