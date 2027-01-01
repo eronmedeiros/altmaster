@@ -87,7 +87,7 @@ local DEFAULTS = {
 		minimap = { angle = 215, hide = false },
 		-- Options page (Core/Options.lua)
 		-- Characters tab: information shown (General module options)
-		characterColumns = { experience = true, location = true, gold = true, lastSeen = true,
+		characterColumns = { experience = true, location = true, home = true, gold = true, lastSeen = true,
 			mail = true, talents = true, legacy = true, respec = true, transmog = true,
 			worldBuffs = true, otherBuffs = true }, -- Rest & Buffs tab, like experience
 		-- Scale of each kind of window (UI/Widgets.lua, AM.WindowScale)
@@ -99,6 +99,7 @@ local DEFAULTS = {
 		legacyIcon = true,           -- Characters tab: shield icon in the Legacy column
 		genericModels = false,       -- Character Info window: generic 3D model of the characters not logged in
 		charIcon = "class",          -- icon of the characters in the tabs: "class", "race" or "spec"
+		escClosesKind = true,        -- ESC closes every AltMaster window of the same kind as the one in front
 		lockWindow = false,          -- main window: locked where the player left it (no moving, no resizing)
 		tooltipOwners = true,        -- item tooltips: count on each alt
 		restIcon = 1243,             -- Rest & Buffs tab: its icon is this spell's (Power Word: Fortitude)

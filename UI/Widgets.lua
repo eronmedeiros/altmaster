@@ -70,7 +70,8 @@ local function SetupWindow(f, width, height, scaleKey)
 	f.amScaleKey = scaleKey
 	f:SetSize(width, height)
 	f:SetToplevel(true)
-	f:SetFrameStrata("HIGH") -- above action bars, unit frames and the Personal Resource Display
+	-- HIGH: above action bars, unit frames and the Personal Resource Display (UI/Main.lua)
+	f:SetFrameStrata(AM.WindowStrata())
 	f:SetMovable(true)
 	f:EnableMouse(true)
 	f:SetClampedToScreen(true)
@@ -108,53 +109,19 @@ function AM.CreateWindow(name, width, height, title, icon)
 	else
 		background:Hide()
 	end
-	AM.SetClosesOnEscape(name, true)
 	return f
 end
 
 -- Window opened on top of the main one (profession, Character Info, Talents, Legacy, guild):
--- a portrait frame that comes to the front when shown; ESC closes it before the main window.
+-- a portrait frame that comes to the front when shown.
 -- scaleKey: which "window scale" option sizes it.
 function AM.CreateChildWindow(name, width, height, scaleKey)
 	local f = CreateFrame("Frame", name, UIParent, "PortraitFrameTemplate")
 	SetupWindow(f, width, height, scaleKey)
 	f:SetPoint("CENTER", 0, 20)
-	AM.StackEscape(f)
 	f:HookScript("OnShow", function(self) self:Raise() end)
+	AM.ClosesOnEscape(f) -- UI/Escape.lua
 	return f
-end
-
--- ESC closes every frame listed in UISpecialFrames at once. To close one window per
--- key press, only the top-most AltMaster window is kept in that list.
-function AM.SetClosesOnEscape(name, enabled)
-	for i = #UISpecialFrames, 1, -1 do
-		if UISpecialFrames[i] == name then table.remove(UISpecialFrames, i) end
-	end
-	if enabled then table.insert(UISpecialFrames, name) end
-end
-
--- "child" sits on top of the main window: while child is shown, ESC closes only the
--- child; once it is hidden, the next ESC closes the main window.
-local stacked = {}
-function AM.StackEscape(child)
-	local childName = child:GetName()
-	table.insert(stacked, child)
-	AM.SetClosesOnEscape(childName, false)
-	child:HookScript("OnShow", function()
-		AM.SetClosesOnEscape("AltMasterFrame", false)
-		AM.SetClosesOnEscape(childName, true)
-	end)
-	child:HookScript("OnHide", function()
-		-- Deferred: the ESC handler is still looping over UISpecialFrames at this point,
-		-- and re-adding the main window now would close it with the same key press.
-		C_Timer.After(0, function()
-			AM.SetClosesOnEscape(childName, false)
-			for _, other in ipairs(stacked) do
-				if other:IsShown() then return end -- ESC closes the other windows first
-			end
-			AM.SetClosesOnEscape("AltMasterFrame", true)
-		end)
-	end)
 end
 
 ---------------------------------------------------------------------------
@@ -213,6 +180,21 @@ function AM.CreateScrollList(parent, rowHeight, initRow, fillRow, heightOf)
 	return box, bar
 end
 
+-- The game turns a row's highlight off while the mouse is over a cell that is a button of its own:
+-- a copy of it is shown meanwhile. Call it after the cell's OnEnter and OnLeave are set.
+function AM.KeepRowHighlight(row, cell)
+	if not row.cellHover then
+		row.cellHover = row:CreateTexture(nil, "OVERLAY", nil, 7)
+		row.cellHover:SetAllPoints()
+		row.cellHover:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+		row.cellHover:SetBlendMode("ADD")
+		row.cellHover:SetAlpha(0.5)
+		row.cellHover:Hide()
+	end
+	cell:HookScript("OnEnter", function() row.cellHover:Show() end)
+	cell:HookScript("OnLeave", function() row.cellHover:Hide() end)
+end
+
 ---------------------------------------------------------------------------
 -- Plain text
 ---------------------------------------------------------------------------
@@ -233,11 +215,12 @@ end
 --   xOffset = 24,                  -- space before the first column (e.g. a class icon)
 --   rowHeight = 24,
 --   columns = {
---     { key =, label =, width =, minWidth =, justify =, font =,
+--     { key =, label =, width =, minWidth =, justify =, font =,   -- width: until the texts are measured
 --       value = function(entry) end,  -- sort value (number or string); nil sorts last
 --       descFirst = true,             -- first click sorts high to low
 --       create = function(row) return region end,     -- custom cell (default: text)
 --       layout = function(region, width) end,         -- custom cell width handling
+--       measure = function(region) return width end,  -- width its content needs (default: its text)
 --       shown = function() return bool end,           -- column hidden while it returns false
 --       icon = texture },        -- shown above the title (t:SetIconTitles sets the height; t:SetColumnIcon changes it)
 --   },
@@ -247,7 +230,10 @@ end
 -- }
 -- Click a header to sort (again to reverse), drag a header's right edge to move the border
 -- with the next column, right-click the header to restore the default widths and order.
--- The columns always fill the table's width, keeping their proportions.
+-- A column is as wide as its longest text, unless the player dragged its edge. The columns always
+-- fill the table: space left over is shared, and when there is not enough the widest ones shrink.
+local CELL_PADDING = 12 -- 6 taken by the row's layout, 6 between the texts of two columns
+local SHRINK_STEP = 16  -- a column only gets narrower by this much, so it does not move with every coin
 local SORT_ARROW = "Interface\\Buttons\\UI-SortArrow"
 
 -- Forgets the order chosen by clicking a title, so the table goes back to its default one
@@ -283,39 +269,67 @@ function AM.CreateTable(parent, def)
 		if not all then all = {}; AltMasterDB.settings.columns = all end
 		local saved = all[def.id]
 		if not saved then saved = { widths = {} }; all[def.id] = saved end
-		saved.widths = saved.widths or {}
+		saved.widths = nil -- shares of the table's width (before 2.4.0)
+		saved.manual = saved.manual or {} -- [column key] = width the player gave it
 		return saved
 	end
 
-	-- Preferred width of a column (saved, or the default). The columns always fill the
-	-- table: each one gets its share of the available width in proportion to these.
-	local function Preferred(col)
-		return Saved().widths[col.key] or col.width
+	local function MinWidth(col) return col.minWidth or 30 end
+
+	-- Width a column needs for its longest text, once measured (t:Measure)
+	local function Natural(col)
+		return math.max(MinWidth(col), t.natural and t.natural[col.key] or col.width)
 	end
 
-	-- Computes the width shown for each column (t.eff) and the scale used (t.scale)
+	-- Computes the width shown for each column (t.eff)
 	local function ComputeWidths()
-		local total = 0
-		for _, col in ipairs(visible) do total = total + Preferred(col) end
+		local manual = Saved().manual
 		local available = (header:GetWidth() or 0) - xOffset
-		t.scale = (available > 0 and total > 0) and (available / total) or 1
-		t.eff = {}
-		local used = 0
-		for i, col in ipairs(visible) do
-			local w
-			if i == #visible and available > 0 then
-				w = available - used -- the last column takes what is left after rounding
+		local widths, autos = {}, {}
+		local fixed, autoTotal, autoMin = 0, 0, 0
+		for _, col in ipairs(visible) do
+			if manual[col.key] then
+				widths[col.key] = math.max(MinWidth(col), manual[col.key])
+				fixed = fixed + widths[col.key]
 			else
-				w = math.floor(Preferred(col) * t.scale + 0.5)
+				table.insert(autos, col)
+				widths[col.key] = Natural(col)
+				autoTotal = autoTotal + Natural(col)
+				autoMin = autoMin + MinWidth(col)
 			end
-			w = math.max(col.minWidth or 30, w)
-			t.eff[col.key] = w
-			used = used + w
+		end
+		local room = available - fixed -- for the columns the player did not touch
+		if available > 0 and #autos > 0 and room >= autoTotal then
+			for _, col in ipairs(autos) do widths[col.key] = Natural(col) * room / autoTotal end
+		elseif available > 0 and room > autoMin and #autos > 0 then
+			-- Not enough: the widest columns shrink to the same width, the others keep their texts whole
+			local low, high = 0, room
+			for _ = 1, 30 do
+				local cap, total = (low + high) / 2, 0
+				for _, col in ipairs(autos) do total = total + math.max(MinWidth(col), math.min(Natural(col), cap)) end
+				if total > room then high = cap else low = cap end
+			end
+			for _, col in ipairs(autos) do widths[col.key] = math.max(MinWidth(col), math.min(Natural(col), low)) end
+		elseif available > 0 then
+			for _, col in ipairs(autos) do widths[col.key] = MinWidth(col) end
+			local scale = fixed > 0 and math.max(0, available - autoMin) / fixed or 1
+			for _, col in ipairs(visible) do
+				if manual[col.key] then widths[col.key] = widths[col.key] * scale end
+			end
+		end
+		-- Whole pixels, without the rounding adding up
+		t.eff = {}
+		local x, used = 0, 0
+		for i, col in ipairs(visible) do
+			x = x + widths[col.key]
+			local right = (i == #visible and available > 0) and available or math.floor(x + 0.5)
+			t.eff[col.key] = math.max(MinWidth(col), right - used)
+			used = used + t.eff[col.key]
 		end
 	end
 
 	function t:Width(col)
-		return (self.eff and self.eff[col.key]) or Preferred(col)
+		return (self.eff and self.eff[col.key]) or Natural(col)
 	end
 
 	function t:SortState()
@@ -396,8 +410,10 @@ function AM.CreateTable(parent, def)
 		b:SetScript("OnClick", function(self, button)
 			if button == "RightButton" then
 				local saved = Saved()
-				wipe(saved.widths)
+				wipe(saved.manual)
 				saved.sort, saved.desc = nil, nil
+				t.natural = nil
+				t:Measure()
 				t:Relayout()
 				t:Refresh()
 				return
@@ -439,23 +455,26 @@ function AM.CreateTable(parent, def)
 			end
 		end)
 		-- Dragging moves the border between this column and the next one: one grows, the
-		-- other shrinks, so the columns still fill the table
+		-- other shrinks, so the columns still fill the table. Both keep the width they are given.
 		grip:SetScript("OnMouseDown", function(self)
 			local next = visible[self.index + 1]
 			if not next then return end
 			self.dragging = true
 			self.startX = GetCursorPosition() / self:GetEffectiveScale()
 			self.startW, self.startNext = t:Width(col), t:Width(next)
-			local scale = t.scale or 1
+			-- Start from what is on the screen: dragged columns can be shown scaled
+			local manual = Saved().manual
+			for _, other in ipairs(visible) do
+				if manual[other.key] then manual[other.key] = t:Width(other) end
+			end
 			self:SetScript("OnUpdate", function()
 				local x = GetCursorPosition() / self:GetEffectiveScale()
 				local pair = self.startW + self.startNext
 				local minA, minB = col.minWidth or 30, next.minWidth or 30
 				local w = math.floor(math.min(math.max(minA, self.startW + x - self.startX), pair - minB) + 0.5)
 				if w ~= t:Width(col) then
-					local widths = Saved().widths
-					widths[col.key] = w / scale
-					widths[next.key] = (pair - w) / scale
+					manual[col.key] = w
+					manual[next.key] = pair - w
 					t:Relayout()
 				end
 			end)
@@ -475,7 +494,7 @@ function AM.CreateTable(parent, def)
 	end
 
 	-- Rows
-	t.list = AM.CreateScrollList(parent, def.rowHeight or AM.ROW_HEIGHT, function(row)
+	local function InitRow(row)
 		row.cells = {}
 		for _, col in ipairs(cols) do
 			local region = col.create and col.create(row)
@@ -483,7 +502,8 @@ function AM.CreateTable(parent, def)
 			row.cells[col.key] = region
 		end
 		if def.initRow then def.initRow(row) end
-	end, function(row, entry)
+	end
+	t.list = AM.CreateScrollList(parent, def.rowHeight or AM.ROW_HEIGHT, InitRow, function(row, entry)
 		if row.amLayout ~= t.version then LayoutRow(row) end
 		def.fillRow(row, entry)
 	end)
@@ -501,6 +521,52 @@ function AM.CreateTable(parent, def)
 
 	function t:SetColumnIcon(key, texture)
 		header.buttons[key].icon:SetTexture(texture)
+	end
+
+	local function TextWidth(text)
+		return text.GetUnboundedStringWidth and text:GetUnboundedStringWidth() or text:GetStringWidth()
+	end
+
+	-- Finds the width each column needs, filling a hidden row with every entry (not only the rows on
+	-- the screen). Returns true when a column has to change.
+	local ruler
+	function t:Measure()
+		if not ruler then
+			ruler = CreateFrame("Button", nil, parent)
+			ruler:Hide()
+			ruler:SetSize(100, def.rowHeight or AM.ROW_HEIGHT)
+			ruler.selected = ruler:CreateTexture() -- part of every row (AM.CreateScrollList)
+			InitRow(ruler)
+		end
+		local need = {}
+		for _, col in ipairs(visible) do
+			local b = header.buttons[col.key]
+			if col.icon then
+				need[col.key] = math.max(46, b.text:IsShown() and TextWidth(b.text) + 6 or 0) -- icon and sort arrow
+			else
+				need[col.key] = TextWidth(b.text) + 20 -- title and sort arrow
+			end
+		end
+		for _, entry in ipairs(self.data) do
+			def.fillRow(ruler, entry)
+			for _, col in ipairs(visible) do
+				local region = ruler.cells[col.key]
+				local text = region.GetStringWidth and region or region.text
+				local width = col.measure and col.measure(region) or (text and TextWidth(text)) or 20
+				need[col.key] = math.max(need[col.key], width + CELL_PADDING)
+			end
+		end
+		local changed = false
+		self.natural = self.natural or {}
+		for key, width in pairs(need) do
+			width = math.ceil(width)
+			local now = self.natural[key]
+			if not now or width > now or width <= now - SHRINK_STEP then
+				self.natural[key] = width
+				changed = true
+			end
+		end
+		return changed
 	end
 
 	-- Positions header buttons and visible rows from the current widths
@@ -545,8 +611,9 @@ function AM.CreateTable(parent, def)
 	-- Sorts the entries and shows them
 	function t:SetData(list)
 		self.data = list or {}
-		-- A column turned on or off (options): lay the table out again
-		if UpdateVisible() then self:Relayout() end
+		-- A column turned on or off (options), or a longer text: lay the table out again
+		local columnsChanged = UpdateVisible()
+		if self:Measure() or columnsChanged then self:Relayout() end
 		local key, desc = self:SortState()
 		local sortCol
 		for _, col in ipairs(cols) do
@@ -960,14 +1027,20 @@ end
 ---------------------------------------------------------------------------
 AM.CHAR_ROW_HEIGHT = 36
 
-function AM.CreateNameCell(row)
-	local f = CreateFrame("Frame", nil, row)
+-- frameType (optional): "Button" for a cell that can be clicked
+function AM.CreateNameCell(row, frameType)
+	local f = CreateFrame(frameType or "Frame", nil, row)
 	f:SetHeight(AM.CHAR_ROW_HEIGHT - 4)
 	f.name = AM.CreateText(f, "GameFontHighlight", "LEFT")
 	f.guild = AM.CreateText(f, "GameFontDisable", "LEFT")
 	f.guild:SetPoint("TOPLEFT", f.name, "BOTTOMLEFT", 0, -2)
 	f.guild:SetPoint("RIGHT", f, "RIGHT")
 	return f
+end
+
+-- Width of the name, or of the guild and rank when they are longer
+function AM.MeasureNameCell(f)
+	return math.max(f.name:GetUnboundedStringWidth(), f.guild:IsShown() and f.guild:GetUnboundedStringWidth() or 0)
 end
 
 function AM.LayoutNameCell(f, width)
@@ -979,10 +1052,15 @@ end
 function AM.FillNameCell(f, c)
 	local name = AM.ColoredName(c)
 	if AM:IsCurrent(c) then name = name .. " |cff20ff20•|r" end
-	f.name:SetText(name)
+	AM.FillTwoLines(f, name, c.guild and ("|cff40c040<" .. c.guild .. ">|r" .. (c.guildRank and ("  |cff9d9d9d" .. c.guildRank .. "|r") or "")))
+end
+
+-- The same cell with other texts; without the second one, the first is in the middle
+function AM.FillTwoLines(f, first, second)
+	f.name:SetText(first)
 	f.name:ClearAllPoints()
-	if c.guild then
-		f.guild:SetText("|cff40c040<" .. c.guild .. ">|r" .. (c.guildRank and ("  |cff9d9d9d" .. c.guildRank .. "|r") or ""))
+	if second then
+		f.guild:SetText(second)
 		f.guild:Show()
 		f.name:SetPoint("TOPLEFT", 0, -1)
 	else

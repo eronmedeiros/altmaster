@@ -72,6 +72,7 @@ local function CreateLegacyCell(row)
 		GameTooltip:Show()
 	end)
 	b:SetScript("OnLeave", GameTooltip_Hide)
+	AM.KeepRowHighlight(row, b)
 	return b
 end
 
@@ -129,6 +130,7 @@ local function CreateTalentCell(row)
 		GameTooltip:Show()
 	end)
 	b:SetScript("OnLeave", GameTooltip_Hide)
+	AM.KeepRowHighlight(row, b)
 	return b
 end
 
@@ -157,6 +159,7 @@ local function RespecColumn(kind, title, open)
 				GameTooltip:Show()
 			end)
 			b:SetScript("OnLeave", GameTooltip_Hide)
+			AM.KeepRowHighlight(row, b)
 			return b
 		end,
 		layout = function(cell, width) cell:SetWidth(math.max(20, width - 6)) end }
@@ -188,26 +191,37 @@ end
 -- Resting (inn or city)
 local REST_ICON = "|TInterface\\CharacterFrame\\UI-StateIcon:16:16:0:0:64:64:0:32:0:32|t"
 
--- Location cell: click opens the world map where the character was last seen
+-- Where the character is and where its Hearthstone takes it: the place and its zone, or the city and
+-- the zone around it (Core/ZoneData.lua)
+local function LocationLines(c) return AM.PlaceLines(c.subZone, c.zone) end
+local function HomeLines(c)
+	if not c.home then return end
+	return AM.PlaceLines(c.home, c.homeZone or AM.ZoneOfPlace(c.home))
+end
+
+-- Sorts by zone, then place
+local function LinesValue(first, second)
+	return first and (second or first) .. " " .. first
+end
+
+-- Location cell: the place and, under it, its zone; click opens the world map where the character was last seen
 local function CreateLocationCell(row)
-	local b = CreateFrame("Button", nil, row)
-	b:SetHeight(22)
-	b.text = AM.CreateText(b, "GameFontHighlight", "LEFT")
-	b.text:SetAllPoints()
+	local b = AM.CreateNameCell(row, "Button")
 	local hl = b:CreateTexture(nil, "HIGHLIGHT")
 	hl:SetAllPoints()
 	hl:SetColorTexture(1, 1, 1, 0.08)
 	function b:SetChar(c, resting)
 		self.char = c
-		local zone = c.zone or "?"
-		self.text:SetText(resting and (REST_ICON .. " " .. zone) or ("|cffb0b0b0" .. zone .. "|r"))
+		local place, zone = LocationLines(c)
+		place = place or "?"
+		AM.FillTwoLines(self, resting and (REST_ICON .. " " .. place) or ("|cffb0b0b0" .. place .. "|r"), zone)
 	end
 	b:SetScript("OnClick", function(self) AM:ShowOnMap(self.char) end)
 	b:SetScript("OnEnter", function(self)
 		local c = self.char
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:AddLine(c.zone or "?")
-		if c.subZone and c.subZone ~= "" and c.subZone ~= c.zone then GameTooltip:AddLine(c.subZone, 1, 1, 1) end
+		if c.subZone and c.subZone ~= "" and c.subZone ~= c.zone then GameTooltip:AddLine(AM.PlaceWithTown(c.subZone), 1, 1, 1) end
 		if c.mapPos then
 			GameTooltip:AddLine("Click: show this character on the world map", 0.7, 0.7, 0.7)
 		else
@@ -216,6 +230,7 @@ local function CreateLocationCell(row)
 		GameTooltip:Show()
 	end)
 	b:SetScript("OnLeave", GameTooltip_Hide)
+	AM.KeepRowHighlight(row, b)
 	return b
 end
 
@@ -223,12 +238,18 @@ local COLS = {
 	{ key = "name", label = "Character", width = 135, value = function(e) return e.char.name end,
 		-- Name, with the guild and rank underneath (UI/Widgets.lua)
 		create = AM.CreateNameCell,
-		layout = AM.LayoutNameCell },
+		layout = AM.LayoutNameCell, measure = AM.MeasureNameCell },
 	{ key = "level", label = "Lvl", width = 34, minWidth = 28, justify = "CENTER", descFirst = true,
 		value = function(e) return e.char.level end },
-	{ key = "zone", label = "Location", shown = Option("location"), width = 105, value = function(e) return e.char.zone end,
+	{ key = "zone", label = "Location", shown = Option("location"), width = 105,
+		value = function(e) return LinesValue(LocationLines(e.char)) end,
 		create = CreateLocationCell,
-		layout = function(cell, width) cell:SetWidth(math.max(20, width - 6)) end },
+		layout = AM.LayoutNameCell, measure = AM.MeasureNameCell },
+	-- Where the Hearthstone takes the character, with the zone underneath
+	{ key = "home", label = "Hearthstone", shown = Option("home"), width = 100,
+		value = function(e) return LinesValue(HomeLines(e.char)) end,
+		create = function(row) return AM.CreateNameCell(row) end,
+		layout = AM.LayoutNameCell, measure = AM.MeasureNameCell },
 	{ key = "gold", label = "Gold", shown = Option("gold"), width = 120, justify = "RIGHT", descFirst = true,
 		value = function(e) return e.char.money or 0 end },
 	-- Mail: dot colored by the letter that expires first, and the letter count
@@ -245,6 +266,7 @@ local COLS = {
 			return best and best.name or nil
 		end,
 		create = CreateTalentCell,
+		measure = function(cell) return cell.text:GetUnboundedStringWidth() + (cell.icon:IsShown() and 22 or 0) end,
 		layout = function(cell, width) cell:SetWidth(math.max(20, width - 6)) end },
 	RespecColumn("talents", "Talent respec cost", function(c) AM:ShowTalentWindow(c) end),
 	-- Legacy: points spent per tree ("12/5/0") and points waiting to be spent; click opens the Legacy window
@@ -314,8 +336,10 @@ local function ShowTooltip(row)
 	GameTooltip:AddLine(" ")
 	GameTooltip:AddDoubleLine("Gold", AM.FormatGoldCompact(c.money), 1, 0.82, 0, 1, 1, 1)
 	if c.zone then
-		GameTooltip:AddDoubleLine("Location", c.zone .. ((c.subZone and c.subZone ~= "") and (" - " .. c.subZone) or ""), 1, 0.82, 0, 1, 1, 1)
+		GameTooltip:AddDoubleLine("Location", c.zone .. ((c.subZone and c.subZone ~= "") and (" - " .. AM.PlaceWithTown(c.subZone)) or ""), 1, 0.82, 0, 1, 1, 1)
 	end
+	local home, homeZone = HomeLines(c)
+	GameTooltip:AddDoubleLine("Hearthstone", home and ((homeZone and homeZone .. " - " or "") .. home) or "not recorded yet: log in once", 1, 0.82, 0, c.home and 1 or 0.6, c.home and 1 or 0.6, c.home and 1 or 0.6)
 	if c.mailScanned and (c.mailLetters or 0) > 0 then
 		local left = c.mailExpires and (c.mailExpires - time())
 		GameTooltip:AddDoubleLine("Mail", string.format("%d %s", c.mailLetters, c.mailLetters == 1 and "letter" or "letters")
@@ -372,6 +396,8 @@ local function FillRow(row, entry)
 	cells.level:SetText(c.level or "?")
 
 	cells.zone:SetChar(c, r.resting)
+	local home, homeZone = HomeLines(c)
+	AM.FillTwoLines(cells.home, home or "|cff808080?|r", homeZone)
 	cells.gold:SetText(AM.FormatGoldAt("characters", c.money))
 	cells.lastSeen:SetText(AM:IsCurrent(c) and "|cff20ff20online|r" or AM.FormatLastSeen(time() - (c.lastSeen or 0)))
 	cells.transmog:SetValue(c.transmogEnabled)

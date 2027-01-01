@@ -47,7 +47,9 @@ end
 ---------------------------------------------------------------------------
 local COLS = {
 	{ key = "name", label = "Character", width = 130, value = function(e) return e.char.name end,
-		create = AM.CreateNameCell, layout = AM.LayoutNameCell },
+		create = AM.CreateNameCell, layout = AM.LayoutNameCell, measure = AM.MeasureNameCell },
+	{ key = "level", label = "Lvl", width = 34, minWidth = 28, justify = "CENTER", descFirst = true,
+		value = function(e) return e.char.level end },
 	{ key = "earned", label = "Earned", width = 95, justify = "RIGHT", descFirst = true, value = function(e) return e.totals.earned end },
 	{ key = "spent", label = "Spent", width = 95, justify = "RIGHT", descFirst = true, value = function(e) return e.totals.spent end },
 	{ key = "net", label = "Result", title = "Result: earned minus spent", width = 95, justify = "RIGHT", descFirst = true,
@@ -101,6 +103,7 @@ local function FillRow(row, e)
 	row.entry = e
 	AM.SetCharIcon(row.classIcon, e.char)
 	AM.FillNameCell(row.cells.name, e.char)
+	row.cells.level:SetText(e.char.level or "?")
 	row.cells.earned:SetText(Plain(e.totals.earned, "|cff20ff20"))
 	row.cells.spent:SetText(Plain(e.totals.spent, "|cffff5050"))
 	row.cells.net:SetText(Signed(e.totals.net))

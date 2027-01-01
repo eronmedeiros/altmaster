@@ -407,6 +407,7 @@ function AM:CreateMainFrame()
 	-- Keep the timers up to date while the window is open
 	f:SetScript("OnShow", function()
 		PlaySound(SOUNDKIT.IG_CHARACTER_INFO_OPEN)
+		f:Raise() -- in front of a game window that is already open
 		AM:RefreshUI()
 		f.ticker = C_Timer.NewTicker(30, function() AM:RefreshUI("characters"); AM:RefreshUI("rest") end)
 	end)
@@ -414,6 +415,8 @@ function AM:CreateMainFrame()
 		PlaySound(SOUNDKIT.IG_CHARACTER_INFO_CLOSE)
 		if f.ticker then f.ticker:Cancel(); f.ticker = nil end
 	end)
+
+	AM.ClosesOnEscape(f) -- UI/Escape.lua
 
 	SelectTab(FirstEnabledTab())
 	self:UpdateTabs()
@@ -468,15 +471,65 @@ function AM:Toggle()
 	end
 end
 
--- The window is in the HIGH layer, above most of the game's. While a game window opened from it
--- is up (profession window, world map), it goes down to MEDIUM, and ESC closes that one first.
-local above = {} -- [key] = true: game windows that are above AltMaster now
+-- AltMaster's windows are in the HIGH layer, above most of the game's. While a game window is open
+-- they go down to MEDIUM, the game's layer: the last one opened or clicked is in front.
+-- (Never change the layer of a game window instead: see UI/Professions.lua.)
+local above = {} -- [key or frame] = true: game windows that are open now
 function AM.SetGameWindowAbove(key, shown)
 	above[key] = shown or nil
-	local any = next(above) ~= nil
-	AM.SetClosesOnEscape("AltMasterFrame", not any)
-	if AM.frame then AM.frame:SetFrameStrata(any and "MEDIUM" or "HIGH") end
+	local strata = AM.WindowStrata()
+	for _, f in ipairs(AM.windows) do
+		if f:GetFrameStrata() ~= strata then f:SetFrameStrata(strata) end
+	end
 end
+
+function AM.WindowStrata() return next(above) ~= nil and "MEDIUM" or "HIGH" end
+
+-- for f in AM.GameWindows(): the game windows that are open, or were closed just now
+function AM.GameWindows()
+	local key
+	return function()
+		repeat key = next(above, key) until key == nil or type(key) == "table"
+		return key
+	end
+end
+
+-- Puts a game window that was just opened in front of AltMaster's, which keep their order
+local function PutInFront(f)
+	local windows = {}
+	for _, w in ipairs(AM.windows) do
+		if w:IsShown() then table.insert(windows, w) end
+	end
+	if #windows == 0 then return end
+	table.sort(windows, function(a, b) return AM.WindowOrder(a) < AM.WindowOrder(b) end)
+	if InCombatLockdown() and f:IsProtected() then
+		-- The game's window cannot be moved now: AltMaster's go to the back instead
+		for i = #windows, 1, -1 do windows[i]:Lower() end
+		return
+	end
+	for _, w in ipairs(windows) do w:Raise() end
+	f:Raise()
+end
+
+-- Every window the game opens as a panel: character, talents and spellbook, friends, world map...
+local watched = {}
+local function Opened(f)
+	if not f or f:IsForbidden() or not f:IsShown() or f:GetParent() ~= UIParent then return end
+	if not watched[f] then
+		watched[f] = true
+		f:HookScript("OnHide", function()
+			-- Deferred: UI/Escape.lua has to know that this key press already closed it
+			C_Timer.After(0, function()
+				if not f:IsShown() then AM.SetGameWindowAbove(f, false) end
+			end)
+		end)
+	end
+	AM.SetGameWindowAbove(f, true)
+	PutInFront(f)
+	AM.SetWindowInUse(f) -- UI/Escape.lua
+end
+hooksecurefunc("ShowUIPanel", Opened)
+hooksecurefunc("ToggleFrame", Opened) -- Legacy, guild...
 
 -- Refreshes the visible tab. "only" restricts the refresh to a specific tab.
 function AM:RefreshUI(only)

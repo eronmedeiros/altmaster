@@ -168,6 +168,11 @@ local OFF_NOTE = "\n\nTurning it off only hides this information. AltMaster keep
 
 local function ModuleChanged() AM:OnModuleChanged() end
 
+-- Saved in the character, not in the settings: each one has its own (Windows/PointsNotice.lua)
+AM.POINTS_NOTICE_OPTION = { kind = "checkbox", tbl = function() return AM:GetChar() end, key = "pointsNotice", default = true,
+	dependsOn = "general", label = "Points to spend notice (this character)",
+	tooltip = "Shows a notice when the character you are playing has talent or Legacy points to spend, after you log in and whenever it gets more, with buttons that open the game's windows. Each character has its own choice." }
+
 AM.OPTION_PAGES = {
 	{ key = "main", title = "AltMaster", items = {
 		{ kind = "dropdown", tbl = Settings_, key = "startTab", default = "characters", label = "Opening tab",
@@ -180,6 +185,8 @@ AM.OPTION_PAGES = {
 		{ kind = "checkbox", tbl = Settings_, key = "lockWindow", default = false, label = "Lock AltMaster window",
 			tooltip = "Keeps the AltMaster window where it is: it cannot be moved or resized. Turn it off to move the window (drag its title) or resize it (drag its bottom right corner).",
 			onChange = function() if AM.ApplyWindowLock then AM:ApplyWindowLock() end end },
+		{ kind = "checkbox", tbl = Settings_, key = "escClosesKind", default = true, label = "ESC closes all windows of the same kind",
+			tooltip = "ESC closes the window in front. Turned on, it also closes the other AltMaster windows of the same kind: with several Character Info windows open, one ESC closes them all. Turned off, each ESC closes one window." },
 		{ kind = "button", text = "Open AltMaster", inWindow = false, func = function() AM:Open() end,
 			tooltip = "Opens the AltMaster window." },
 		{ kind = "button", text = "Reset window size and position", func = function() AM:ResetWindowSize() end,
@@ -246,12 +253,14 @@ AM.OPTION_PAGES = {
 			{ value = "name", label = "Name" },
 			{ value = "level", label = "Level" },
 			{ value = "zone", label = "Location" },
+			{ value = "home", label = "Hearthstone" },
 			{ value = "gold", label = "Gold" },
 			{ value = "lastSeen", label = "Last login" },
 		}),
 		-- One menu in the AltMaster window; a header and a check box each in the game's Options window
 		{ kind = "multi", label = "Columns shown", dependsOn = "general", items = {
 			ColumnOption("location", "Location", "the Location column (click it to see the character on the world map)"),
+			ColumnOption("home", "Hearthstone", "the Hearthstone column (where the character's Hearthstone takes it)"),
 			ColumnOption("gold", "Gold", "the Gold column"),
 			ColumnOption("mail", "Mail", "the Mail column (letters waiting and when the first one expires)"),
 			ColumnOption("talents", "Talents", "the Talents column (points per talent tree)"),
@@ -267,6 +276,8 @@ AM.OPTION_PAGES = {
 		{ kind = "checkbox", tbl = Settings_, key = "legacyIcon", default = true, dependsOn = "general", label = "Icon in the Legacy column",
 			tooltip = "Shows the Legacy shield next to the points. Turned off, only the points are shown.",
 			onChange = function() AM:RefreshUI("characters") end },
+		{ kind = "header", label = "Notices" },
+		AM.POINTS_NOTICE_OPTION,
 	} },
 
 	{ key = "rest", title = "Rest & Buffs", module = "general", items = {
@@ -386,6 +397,7 @@ AM.OPTION_PAGES = {
 	{ key = "gold", title = "Gold", module = "gold", items = {
 		SortOption("gold", "gold", "Gold", "net", {
 			{ value = "name", label = "Name" },
+			{ value = "level", label = "Level" },
 			{ value = "earned", label = "Earned" },
 			{ value = "spent", label = "Spent" },
 			{ value = "net", label = "Result" },

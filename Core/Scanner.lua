@@ -37,7 +37,18 @@ function AM:ScanBasics()
 	c.money = GetMoney()
 	c.zone = GetRealZoneText()
 	c.subZone = GetSubZoneText()
+	self:ScanHome()
 	AltMasterDB.maxLevel = (GetMaxPlayerLevel and GetMaxPlayerLevel()) or AltMasterDB.maxLevel or 60
+end
+
+-- Where the Hearthstone takes the character (the name of the place, as the game shows it). The game
+-- does not tell the zone: bound = true when it was just set, so it is the one the character is in.
+function AM:ScanHome(bound)
+	local c = self:GetChar()
+	local home = GetBindLocation and GetBindLocation()
+	if not (c and home and home ~= "") then return end
+	if bound then c.homeZone = GetRealZoneText() elseif home ~= c.home then c.homeZone = nil end
+	c.home = home
 end
 
 function AM:ScanXP()
@@ -615,6 +626,11 @@ for _, ev in ipairs({ "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "ZONE_CHANGED_IND
 	end)
 end
 
+AM:On("HEARTHSTONE_BOUND", function()
+	if not Ready() then return end
+	AM:Debounce("home", 0.5, function() AM:ScanHome(true); AM:RefreshUI("characters") end)
+end)
+
 for _, ev in ipairs({ "SKILL_LINES_CHANGED", "CHAT_MSG_SKILL" }) do
 	AM:On(ev, function()
 		if not Ready() then return end
@@ -1107,14 +1123,26 @@ local function ScanTalentLayout(configID, treeID, classFile)
 	return layout
 end
 
+-- Whether these points pay for the next rank of a talent
+local function CanBuyRank(configID, nodeID, points)
+	for _, cost in ipairs(C_Traits.GetNodeCost(configID, nodeID) or {}) do
+		if cost.amount > points then return false end
+	end
+	return true
+end
+
 -- Ranks of every talent of a tree in one config: { ranks=, avail=, spent = { [groupID] = n }, total= }
-function AM.ReadTreeRanks(configID, layout)
+-- points (optional): the points left, to also find out whether they can buy something (canSpend)
+function AM.ReadTreeRanks(configID, layout, points)
 	local spec = { ranks = {}, avail = {}, spent = {}, total = 0 }
 	for _, node in ipairs(layout.nodes) do
 		local info = C_Traits.GetNodeInfo(configID, node.id)
 		if info then
 			local rank = info.activeRank or info.currentRank or info.ranksPurchased or 0
 			if rank > 0 then spec.ranks[node.id] = rank end
+			if points and points > 0 and not spec.canSpend and info.canPurchaseRank and CanBuyRank(configID, node.id, points) then
+				spec.canSpend = true
+			end
 			if info.isAvailable and info.meetsEdgeRequirements ~= false then spec.avail[node.id] = true end
 			local spent = info.ranksPurchased or rank
 			if spent > 0 then
@@ -1127,7 +1155,7 @@ function AM.ReadTreeRanks(configID, layout)
 end
 
 -- Legacy trees (Forever): Professions, Adventure and Progression, bought with Legacy Points
---   c.legacy = { scanned=, level=, available=, max=, spent=, trees = { [i] = { treeID=, ranks=, avail=, total= } } }
+--   c.legacy = { scanned=, level=, available=, max=, spent=, trees = { [i] = { treeID=, ranks=, avail=, total=, canSpend= } } }
 -- The three Legacy trees (Constants.LegacyConsts; the documented IDs if the table is missing)
 local function LegacyTreeIDs()
 	local k = Constants and Constants.LegacyConsts or {}
@@ -1177,7 +1205,7 @@ function AM:ScanLegacy()
 					if not layout or layout.build ~= select(4, GetBuildInfo()) or #layout.nodes == 0 then
 						layout = ScanTalentLayout(configID, treeID, nil)
 					end
-					local tree = AM.ReadTreeRanks(configID, layout)
+					local tree = AM.ReadTreeRanks(configID, layout, cur and cur.quantity)
 					tree.treeID = treeID
 					if cur and cur.spentInTree then tree.total = cur.spentInTree end
 					legacy.spent = legacy.spent + (tree.total or 0)
@@ -1194,6 +1222,7 @@ function AM:ScanLegacy()
 	c.legacy = legacy
 	self:RefreshUI("characters")
 	if self.LegacyWindowRefresh then self:LegacyWindowRefresh() end
+	self:CheckPointsSoon() -- Windows/PointsNotice.lua
 	return legacy.level ~= nil
 end
 
@@ -1273,6 +1302,7 @@ function AM:ScanTalents()
 	ScanLegacySoon(0.1)
 	self:RefreshUI("characters")
 	if self.TalentWindowRefresh then self:TalentWindowRefresh() end
+	self:CheckPointsSoon() -- Windows/PointsNotice.lua
 end
 
 for _, ev in ipairs({ "TRAIT_CONFIG_UPDATED", "PLAYER_TALENT_UPDATE", "ACTIVE_TALENT_GROUP_CHANGED",

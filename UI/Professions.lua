@@ -58,7 +58,7 @@ local COLS = {
 	{ key = "name", label = "Character", width = 130, value = function(e) return e.char.name end,
 		-- Name, with the guild and rank underneath, like the Characters tab (UI/Widgets.lua)
 		create = AM.CreateNameCell,
-		layout = AM.LayoutNameCell },
+		layout = AM.LayoutNameCell, measure = AM.MeasureNameCell },
 	{ key = "level", label = "Lvl", width = 34, minWidth = 28, justify = "CENTER", descFirst = true,
 		value = function(e) return e.char.level end },
 }
@@ -122,7 +122,7 @@ function AM:OpenRecipe(char, prof, recipeID)
 	end
 end
 
--- The game's profession window must show above AltMaster, and ESC must close it first.
+-- The game's profession window must show above AltMaster.
 --
 -- IMPORTANT: never call SetFrameStrata on the game's ProfessionsFrame. Changing a frame's
 -- strata also moves all of its children, and that window has children that rely on their
@@ -135,7 +135,6 @@ end
 --   * when it closes, AltMaster goes back to HIGH.
 
 AM:On("TRADE_SKILL_SHOW", function()
-	AM.SetClosesOnEscape("AltMasterFrame", false)
 	C_Timer.After(0, function()
 		AM.SetGameWindowAbove("profession", true)
 		local main = AM.frame
@@ -149,7 +148,6 @@ end)
 
 AM:On("TRADE_SKILL_CLOSE", function()
 	C_Timer.After(0, function()
-		-- Deferred so the same ESC key press does not also close AltMaster
 		AM.SetGameWindowAbove("profession", false)
 	end)
 end)
@@ -188,15 +186,9 @@ function CreateCell(row)
 	local hl = cell:CreateTexture(nil, "HIGHLIGHT")
 	hl:SetAllPoints()
 	hl:SetColorTexture(1, 1, 1, 0.08)
-	-- The row stays highlighted under the cell's own light
-	cell:SetScript("OnEnter", function(self)
-		row.cellHover:Show()
-		CellTooltip(self)
-	end)
-	cell:SetScript("OnLeave", function()
-		row.cellHover:Hide()
-		GameTooltip_Hide()
-	end)
+	cell:SetScript("OnEnter", CellTooltip)
+	cell:SetScript("OnLeave", GameTooltip_Hide)
+	AM.KeepRowHighlight(row, cell)
 	cell:SetScript("OnClick", function(self)
 		AM:OpenProfession(self.char, self.prof)
 	end)
@@ -207,14 +199,6 @@ local function InitRow(row)
 	row.classIcon = row:CreateTexture(nil, "ARTWORK")
 	row.classIcon:SetSize(AM.CHAR_ICON_SIZE, AM.CHAR_ICON_SIZE)
 	row.classIcon:SetPoint("LEFT", 3, 0)
-	-- The game turns the row's highlight off while the mouse is over a cell, which is a button of its
-	-- own: this copy of it (AM.CreateScrollList) is shown meanwhile
-	row.cellHover = row:CreateTexture(nil, "OVERLAY", nil, 7)
-	row.cellHover:SetAllPoints()
-	row.cellHover:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
-	row.cellHover:SetBlendMode("ADD")
-	row.cellHover:SetAlpha(0.5)
-	row.cellHover:Hide()
 end
 
 local function FillRow(row, entry)

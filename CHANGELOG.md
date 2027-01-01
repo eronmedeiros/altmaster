@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.4.0 - 2027-01-01
+
+- New **Points to spend** notice: when the character you are playing has talent or Legacy points to spend, a window says how many, with buttons that open the game's own windows. It is shown after you log in and whenever the character gets more points, never in combat. Check **Don't show this again** to turn it off for that character; the option **Points to spend notice** (Settings > Characters) turns it on again.
+- **Characters tab**: new column **Hearthstone**, next to Location, with the place where each character's Hearthstone takes it and its zone underneath. It can be hidden in the options. Log in once with each character to record it.
+- **Characters tab**: the **Location** column shows the place, with its zone underneath. In a capital city, both columns show the city and the zone around it (Orgrimmar, Durotar); a building inside a town has the town's name too ("Gallows' End Tavern, Brill").
+- **Columns** of the Characters, Rest & Buffs, Professions and Gold tabs: each one is now as wide as its longest text, so names, guilds and ranks are no longer cut. When the window is too narrow for all of them, only the widest ones shrink. You can still drag the edge of a title to resize a column, and right-click the titles to go back to the automatic widths. Column widths chosen before this version are reset.
+- **Gold tab**: new column **Lvl** with the level of each character, also in the **Default sort** option.
+- **ESC** closes only the window in front, and no longer the others with it. New option **ESC closes all windows of the same kind** (on by default): with several Character Info windows open, one ESC closes them all.
+- Fixed the game's windows (Character, Talents, Friends...) staying behind the AltMaster window, even when clicked: now the last one opened or clicked is in front.
+
 ## 2.3.0 - 2026-12-31
 
 - **Profession window** of your other characters: side tabs like the game's own window. The first one is the **Overview**, with every profession of the character, its skill and its spells; the others are its professions, one tab each. The window also has the game's size now, and its sounds when it opens and closes. Log in once with each character to record the spells shown in the Overview.

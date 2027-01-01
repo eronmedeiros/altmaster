@@ -30,21 +30,26 @@ The AltMaster window opens at 70% of the screen's width and height, in the top l
 - **Settings** (gear): the same options as Options > AddOns > AltMaster, in the same pages (listed on the left). A change made in one place shows in the other. Options of a module that is off are greyed out. If every module is off, the window opens on this tab.
 - **About AltMaster** (AltMaster's icon): what the addon does, each module and whether it is on, the commands, a few tips and the link to report a bug.
 
-ESC closes one window at a time: the profession window first, then the AltMaster window.
+ESC closes only the window in use (the last one opened or clicked), of AltMaster or of the game. With the option **ESC closes all windows of the same kind** (on by default), it also closes the other AltMaster windows of that kind: with several Character Info windows open, one ESC closes them all. In combat addons cannot take the key, so the game's own windows and the bags close first.
+
+AltMaster's windows are above the game's. While a window of the game is open (character, talents, friends, world map...), the last one opened or clicked is in front.
 
 ## Features
 
-### Columns (Characters and Professions tabs)
+### Columns (Characters, Rest & Buffs, Professions and Gold tabs)
+- Each column is as wide as its longest text, counting every character (the Character column: the name, or the guild and rank under it).
 - **Click** a column title to sort by it; click again to reverse. An arrow marks the sorted column.
-- **Drag** the right edge of a column title to move the border with the next column (one grows, the other shrinks).
-- The columns always fill the table: when the window is resized they grow or shrink together, keeping their proportions.
+- **Drag** the right edge of a column title to move the border with the next column (one grows, the other shrinks). Both keep the width you gave them.
+- The columns always fill the table: the space left over is shared by the columns you did not resize. When the window is too narrow for every text, the widest columns shrink first and the others stay whole: make the window wider, or hide columns in the options.
 - **Right-click** the titles to restore the default widths and order. The default order of each tab is chosen in the options (**Default sort**).
 - Widths and sort order are saved per tab.
 
 ### Characters tab
 - Guild name and rank under each character's name (recorded at login and when the guild or rank changes).
 - Level, location (with an icon in a rested area), gold (starting at the highest coin that is not zero: `2g 0s 11c`, `3s 0c`, `11c`), and time since last login (`2mo 3d 4h 15m`).
+- **Location** shows the place with its zone underneath. A building inside a town has the town's name too, also in Hearthstone ("Gallows' End Tavern, Brill"). In a capital city, Location and Hearthstone show the city and the zone around it (Orgrimmar, Durotar); the tooltip of the location has the district. Location and Hearthstone are sorted by zone.
 - Click a **location** to open the world map there: the character's face glows at the place where it was last seen (the last place outdoors, if it is in an instance), even when the faces are hidden on the map. Not available in combat.
+- **Hearthstone**: the place where the character's Hearthstone takes it, with its zone underneath (`?` = not recorded yet: log in once).
 - Sorted by level, highest first, until you pick another column (or another **Default sort** in the options).
 - **Mail**: number of letters waiting, with a dot colored by the letter that expires first: **red** under 3 days, **yellow** up to 14 days, **green** after that (`-` = empty mailbox, `?` = mailbox not opened yet). The tooltip shows when it expires; sorting puts the most urgent first. The Inventory tab's mail badge uses the same colors.
 - **Talents**: icon of the tree with the most points and the points per tree (e.g. `31/20/0`). Click it to open the Talents window.
@@ -102,7 +107,7 @@ ESC closes one window at a time: the profession window first, then the AltMaster
 
 ### Gold tab
 - Gold earned and spent by each character per **Day**, **Week** (Monday to Sunday) or **Month**; the arrows go to earlier periods. Days follow the computer's clock.
-- Columns: **Earned**, **Spent**, **Result** (earned minus spent), **Transfers** (gold moved between your characters) and **Balance** (gold at the end of the period).
+- Columns: **Lvl** (the character's level), **Earned**, **Spent**, **Result** (earned minus spent), **Transfers** (gold moved between your characters) and **Balance** (gold at the end of the period).
 - Right side: the gold in and out by category with the total (the same as Earned and Spent), and a chart with the result of the last 30 days, 12 weeks or 12 months (the numbers can be changed in the options) (hover a bar for its numbers, click it to show that period). It shows every character together; click a character to see only that one; click it again, or anywhere on the tab outside the list's characters and the controls, to go back to all of them. The chart is hidden when the window is too short for it.
 - Categories: loot, quests, merchants, repairs, auction house, training, respecs, flights, mail (postage included), trades, guild bank and other. The game does not say why the gold changed: AltMaster goes by the window that is open and the letters taken or sent, so a few changes can land in the wrong category. The totals are always right.
 - **Between your characters** (mail between them, account bank) counts as spent by the character that sends the gold and earned by the one that gets it. Turn off **Count transfers between your characters** in the options (Gold module) to leave it out of Earned, Spent and Result.
@@ -118,13 +123,18 @@ ESC closes one window at a time: the profession window first, then the AltMaster
 - Opened from the Legacy column of the Characters tab, or with the **Legacy** button of the Talents window. A read-only copy of the game's Legacy Tree page: same size and art, the Professions, Adventure and Progression cards on the left (click one to show it), the Legacy Points bar with the Legacy level shield on top, the selected tree's big icon with the points spent in it, and its talents with their rank (`rank/max`) and arrows, colored like the Talents window. When Legacy Points are waiting to be spent, the points bar glows and says how many.
 - Recorded at login and whenever talents change, like the class talents.
 
+### Points to spend notice
+- When the logged-in character has talent points (active specialization) or Legacy Points to spend, a small window says how many, with a button for each that opens the game's own window. Legacy Points only count when they are enough to buy something.
+- Shown a few seconds after login or `/reload`, and again whenever the character has more points than before (level up, respec...). In combat, or while the game's Talents or Legacy window is open, it waits.
+- **Don't show this again for <character>** turns it off for that character only. The option **Points to spend notice (this character)** turns it on again. It is part of the General module.
+
 ### Respec cost
 - The bottom line of the Talents and Legacy windows, and the **Respec** columns next to Talents and Legacy in the Characters tab, show the gold the next respec will cost.
 - `~` marks an estimate: the game only tells the price at the class trainer. When the trainer asks to confirm a respec, AltMaster records the real price, even if you cancel. After you pay for one, it estimates the next price.
 - Estimates use prices reported by players, not published by Blizzard: talents 1g, 5g, 10g and up to 50g, one step less per week without a respec; Legacy 10g, 20g, 40g (`+` = may be higher), with no known price drop. A character that already had a respec before this was recorded starts at the first price until it visits the trainer.
 
 ### Character Info window
-- **One window per character**: opening another character opens a second window (a little below and to the right of the last one) instead of replacing the first, so characters can be compared side by side. Opening a character whose window is already open brings it to the front. Each window keeps its own selected tab and open/closed categories; ESC closes them one at a time before the main window.
+- **One window per character**: opening another character opens a second window (a little below and to the right of the last one) instead of replacing the first, so characters can be compared side by side. Opening a character whose window is already open brings it to the front. Each window keeps its own selected tab and open/closed categories; ESC closes them all at once, or one at a time (option).
 - Opened by right-clicking a character in the Inventory tab. The game's Character window only shows the logged-in character, so AltMaster rebuilds it from the saved equipment, following the game's Forever Character window: same size and art, race background, gear slots in the game's places (left, right and weapons at the bottom) with item tooltips (shift-click links the item).
 - The 3D model: the logged-in character as it is; other characters, when the option **3D model of other characters** is on (off by default), with their race and saved gear, but not their own face, hair and skin (Blizzard has no addon API to draw those for a character that is not logged in). The API also only draws characters of the same sex as the logged-in one: for the others, a note is shown instead. A yellow **i** next to the model says that it is a generic one. Drag the model to turn it, right-drag to move it up or down, and use the mouse wheel to zoom.
 - The two small tabs on top of the right side, like the game's:
@@ -148,19 +158,21 @@ Options > AddOns > **AltMaster** (or `/am options`), or the **Settings** side ta
 |---|---|---|
 | AltMaster ("General" in the Settings tab) | Opening tab: the tab shown every time AltMaster is opened (Characters, Rest & Buffs, Professions, Inventory, Guild Bank, Gold, Settings, About or Last tab used) | Characters |
 | AltMaster | Lock AltMaster window (no moving, no resizing) | off |
+| AltMaster | ESC closes all windows of the same kind (off = one window per ESC) | on |
 | AltMaster | Modules: General (Characters and Rest & Buffs tabs), Professions, Inventory, Guild Bank, Gold | on |
 | Appearance | Tab position: Right, Left (icons) or Bottom (names only) | Right |
 | Appearance | Character icon in the tabs: Class, Race or Spec (the talent tree with the most points) | Class |
 | Appearance | 3D model of other characters (Character Info window; off = only the logged-in character has one; the model is a generic one) | off |
 | Appearance | Gold precision: smallest coin shown (0g 0s 0c, 0g 0s or 0g), one option each for the total at the top and the Characters, Inventory, Guild Bank and Gold tabs | 0g 0s 0c |
 | Appearance | Window scale (70%–150%), one option per window: AltMaster, Profession, Character Info, Talents, Legacy and Guild | 100% |
-| Characters | Default sort: Name, Level, Location, Gold or Last login | Level |
-| Characters | Columns shown: Location, Gold, Mail, Talents, Legacy points, Respec cost, Transmog, Last login | all |
+| Characters | Default sort: Name, Level, Location, Hearthstone, Gold or Last login | Level |
+| Characters | Columns shown: Location, Hearthstone, Gold, Mail, Talents, Legacy points, Respec cost, Transmog, Last login | all |
 | Rest & Buffs | Tab icon: any buff the classes can cast | Power Word: Fortitude |
 | Rest & Buffs | Default sort: Name, Level, Rested or Full in | Full in |
 | Rest & Buffs | Columns shown: Experience, World buffs, Other buffs | all |
 | Characters | Icon in the Talents column | on |
 | Characters | Icon in the Legacy column | on |
+| Characters | Points to spend notice (this character): each character has its own choice | on |
 | Professions | Tab icon: the Overview icon of the game's profession window, or a profession | Overview |
 | Professions | Profession window sounds (window of your other characters) | on |
 | Professions | Default sort: Name or Level | Level |
@@ -179,7 +191,7 @@ Options > AddOns > **AltMaster** (or `/am options`), or the **Settings** side ta
 | Guild Bank | Item view: one guild (Icons or List) | Icons |
 | Guild Bank | Item view: All guilds (Icons or List) | List |
 | Guild Bank | Item columns: most items per row (0–30) | No limit |
-| Gold | Default sort: Name, Earned, Spent, Result, Transfers or Balance | Result |
+| Gold | Default sort: Name, Level, Earned, Spent, Result, Transfers or Balance | Result |
 | Gold | Count transfers between your characters (part of Earned, Spent and Result) | on |
 | Gold | Chart: days shown (7–90) | 30 |
 | Gold | Chart: weeks shown (4–52) | 12 |
@@ -226,6 +238,7 @@ Data is saved per character when you play it:
 | Data | When it is recorded |
 |---|---|
 | Level, XP, rested XP, gold, location | Login and on change (logout only saves the timestamp: the client reports 0 for XP and gold while logging out) |
+| Hearthstone location | Login, zone change and when it is set at an innkeeper |
 | Gold history | Every time the gold changes (starts with the first login with this version) |
 | Active buffs | Login and on change; the time left is saved at logout. While the game hides buffs from addons, the last ones recorded are kept |
 | Position on the world map | Login, zone change and every 10 seconds (not inside instances: the last outdoor position is kept) |
@@ -268,10 +281,12 @@ Open an issue at https://github.com/eronmedeiros/altmaster/issues/new with what 
 | `Core/Buffs.lua` | Records the active buffs and their time left; the list of world buffs |
 | `Core/GuildInfo.lua` | Records the message of the day, information, news and roster of the logged-in character's guild |
 | `Core/BuffData.lua` | Spell IDs of consumables and class buffs (generated from the game's data) |
+| `Core/ZoneData.lua` | Area IDs of the places of each zone (generated from the game's data), to show the zone of a Hearthstone |
 | `Core/Learnables.lua` | Class books, gathering blueprints and untranslated scrolls, and which of them each character learned |
 | `Core/Options.lua` | The options (one list for both places) and the page in the game's Options window |
 | **UI/** | **Main window and its tabs** |
 | `UI/Widgets.lua` | Reusable UI widgets and helpers (windows, scroll list, sortable table, XP bar, item button, search box, side tab, item grid, character sort) |
+| `UI/Escape.lua` | What ESC closes: the window in front |
 | `UI/Main.lua` | Main window, tabs and slash commands |
 | `UI/Characters.lua` | Characters tab |
 | `UI/Rest.lua` | Rest & Buffs tab |
@@ -289,6 +304,7 @@ Open an issue at https://github.com/eronmedeiros/altmaster/issues/new with what 
 | `Windows/TalentWindow.lua` | Talents window (read-only copy of the game's) |
 | `Core/Respec.lua` | Price of the next talent and Legacy respec |
 | `Windows/LegacyWindow.lua` | Legacy window (Legacy Points trees, read-only) |
+| `Windows/PointsNotice.lua` | Notice of talent and Legacy points to spend, with buttons that open the game's windows |
 | `Windows/GuildWindow.lua` | Guild window (Info and Roster, read-only), modeled on the game's Guild & Communities window |
 | **Integrations/** | **Additions to the game's own UI** |
 | `Integrations/Tooltip.lua` | Item tooltip additions (owner counts, recipe status) |

@@ -126,7 +126,7 @@ local function AddCharacterLines(c)
 	GameTooltip:AddLine(AM.ColoredName(c))
 	GameTooltip:AddLine(string.format("Level %s %s %s", c.level or "?", c.race or "", c.className or ""), 1, 1, 1)
 	local place = c.zone or ""
-	if c.subZone and c.subZone ~= "" and c.subZone ~= place then place = place .. " - " .. c.subZone end
+	if c.subZone and c.subZone ~= "" and c.subZone ~= place then place = place .. " - " .. AM.PlaceWithTown(c.subZone) end
 	if place ~= "" then GameTooltip:AddLine(place, 1, 0.82, 0) end
 	GameTooltip:AddLine("Last seen: " .. AM.FormatAgo(c.lastSeen), 0.6, 0.6, 0.6)
 end
@@ -322,7 +322,6 @@ local function Setup()
 	WorldMapFrame:HookScript("OnHide", function()
 		if not focus then return end
 		focus = nil
-		-- Deferred so the same ESC key press does not also close AltMaster
 		C_Timer.After(0, function()
 			if not focus then AM.SetGameWindowAbove("map", false) end
 		end)

@@ -296,7 +296,6 @@ local function ShowGameWindow()
 	if not hooked then
 		hooked = true
 		f:HookScript("OnHide", function()
-			-- Deferred so the same ESC key press does not also close AltMaster
 			C_Timer.After(0, function()
 				if not f:IsShown() then AM.SetGameWindowAbove("legacy", false) end
 			end)

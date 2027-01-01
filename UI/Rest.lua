@@ -76,6 +76,7 @@ local function CreateWorldCell(row, def)
 		AddFooter(self.char)
 		GameTooltip:Show()
 	end)
+	AM.KeepRowHighlight(row, b)
 	return b
 end
 
@@ -128,6 +129,7 @@ local function CreateOtherCell(row)
 		AddFooter(self.char)
 		GameTooltip:Show()
 	end)
+	AM.KeepRowHighlight(row, b)
 	return b
 end
 
@@ -137,7 +139,7 @@ end
 local COLS = {
 	{ key = "name", label = "Character", width = 135, value = function(e) return e.char.name end,
 		create = AM.CreateNameCell,
-		layout = AM.LayoutNameCell },
+		layout = AM.LayoutNameCell, measure = AM.MeasureNameCell },
 	{ key = "level", label = "Lvl", width = 34, minWidth = 28, justify = "CENTER", descFirst = true,
 		value = function(e) return e.char.level end },
 	{ key = "xp", label = "Experience", shown = ShowXP, width = 105, minWidth = 50, descFirst = true,
@@ -148,7 +150,8 @@ local COLS = {
 			return (c.level or 0) + (c.xp or 0) / c.xpMax
 		end,
 		create = function(row) return AM.CreateXPBar(row, 100, 16) end,
-		layout = function(bar, width) bar:SetWidth(math.max(20, width - 10)) end },
+		layout = function(bar, width) bar:SetWidth(math.max(20, width - 10)) end,
+		measure = function() return 95 end }, -- a bar: its text always fits
 	{ key = "rested", label = "Rested", shown = ShowXP, width = 90, justify = "CENTER", descFirst = true,
 		value = function(e)
 			if e.rest.maxLevel or e.rest.noData then return nil end
@@ -170,6 +173,11 @@ table.insert(COLS, { key = "otherBuffs", label = "Other buffs", width = 170, min
 	shown = function() return Option("otherBuffs") end,
 	value = function(e) return e.recorded and #e.others or nil end,
 	create = CreateOtherCell,
+	-- Every icon up to 8; the cell shows more when there is room, or "+N"
+	measure = function(cell)
+		if not cell.recorded then return cell.text:GetUnboundedStringWidth() end
+		return math.min(#cell.buffs, 8) * (BUFF_SIZE + BUFF_GAP) + (#cell.buffs > 8 and 28 or 0)
+	end,
 	layout = LayoutCell })
 
 -- Equal values: closest to fully rested first, then level, then name
