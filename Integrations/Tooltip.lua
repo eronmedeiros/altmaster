@@ -73,7 +73,7 @@ function AM:GetItemOwners(itemID)
 end
 
 ---------------------------------------------------------------------------
--- Recipe index: per character and profession, known recipe/item names and created item IDs
+-- Recipe index: per character and profession, known recipe/item names, recipe IDs and created item IDs
 ---------------------------------------------------------------------------
 local recipeIndex = {}
 
@@ -85,8 +85,9 @@ local function KnownSet(char, prof)
 	local key = char.guid .. ":" .. tostring(prof.skillLine)
 	local set = recipeIndex[key]
 	if not set then
-		set = { names = {}, items = {} }
+		set = { names = {}, ids = {}, items = {} }
 		for _, r in ipairs(prof.recipes or {}) do
+			if r.id then set.ids[r.id] = true end
 			if r.name then set.names[r.name:lower()] = true end
 			local itemName = AM.ItemNameFromLink(r.itemLink)
 			if itemName then set.names[itemName:lower()] = true end
@@ -101,6 +102,17 @@ end
 local function TaughtName(recipeItemName)
 	if not recipeItemName then return nil end
 	return (recipeItemName:match("^[^:]+:%s*(.+)$") or recipeItemName):lower()
+end
+
+-- Whether the character already has everything the recipe item teaches
+local function KnowsRecipeItem(char, prof, itemID, taught)
+	local set = KnownSet(char, prof)
+	local spells = AM.RECIPE_SPELLS[itemID]
+	if not spells then return taught ~= nil and set.names[taught] == true end
+	for _, spellID in ipairs(spells) do
+		if not set.ids[spellID] then return false end
+	end
+	return true
 end
 
 -- Builds a Lua pattern from ITEM_MIN_SKILL ("Requires %s (%d)"), handling positional args
@@ -226,6 +238,7 @@ local function AddRecipeInfo(tooltip, itemID, itemName, lines)
 	if not skillLine then return false end
 
 	local taught = TaughtName(itemName)
+	local bookMaxRank = AM.RANK_BOOKS[itemID]
 	local required = RequiredSkill(lines)
 	local rows = {}
 
@@ -235,14 +248,16 @@ local function AddRecipeInfo(tooltip, itemID, itemName, lines)
 			local status
 			if blueprint and not c.taught then
 				status = NOT_SCANNED
-			elseif not blueprint and not p.recipes then
+			elseif not blueprint and not bookMaxRank and not p.recipes then
 				status = "|cff999999not scanned (open profession)|r"
 			else
 				local known
 				if blueprint then
 					known = c.taught.spells[blueprint.spell]
+				elseif bookMaxRank then
+					known = (p.maxRank or 0) >= bookMaxRank
 				else
-					known = taught and KnownSet(c, p).names[taught]
+					known = KnowsRecipeItem(c, p, itemID, taught)
 				end
 				if known then
 					status = KNOWN

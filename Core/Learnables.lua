@@ -86,6 +86,59 @@ AM.BLUEPRINTS = {
 	[273109] = { skill = S.SKINNING, spell = 1262982 },  -- Trapper's Workbench
 }
 
+-- Books that raise the maximum skill of a profession instead of teaching a recipe:
+-- item -> the maximum skill a character has once it has read the book
+AM.RANK_BOOKS = {
+	[16072] = 225, -- Expert Cookbook
+	[16083] = 225, -- Expert Fishing - The Bass and You
+	[16084] = 225, -- Expert First Aid - Under Wraps
+}
+
+-- Recipe items not named after what they teach ("Recipe: Transmute Iron to Gold" teaches
+-- "Transmute: Iron to Gold"), so they cannot be matched by name: item -> recipes taught
+AM.RECIPE_SPELLS = {
+	-- Alchemy
+	[3832] = { 3453 },   -- Elixir of Detect Lesser Invisibility
+	[6211] = { 3188 },   -- Elixir of Ogre's Strength
+	[9298] = { 11472 },  -- Elixir of Giants
+	[9304] = { 11479 },  -- Transmute Iron to Gold
+	[9305] = { 11480 },  -- Transmute Mithril to Truesilver
+	[12958] = { 17187 }, -- Transmute Arcanite
+	[13478] = { 17554 }, -- Elixir of Superior Defense
+	[13482] = { 17559 }, -- Transmute Air to Fire
+	[13483] = { 17560 }, -- Transmute Fire to Earth
+	[13484] = { 17561 }, -- Transmute Earth to Water
+	[13485] = { 17562 }, -- Transmute Water to Air
+	[13486] = { 17563 }, -- Transmute Undeath to Water
+	[13487] = { 17564 }, -- Transmute Water to Undeath
+	[13488] = { 17565 }, -- Transmute Life to Earth
+	[13489] = { 17566 }, -- Transmute Earth to Life
+	[20012] = { 24366 }, -- Greater Dreamless Sleep
+	[20761] = { 25146 }, -- Transmute Elemental Fire
+	[215163] = { 435971 }, -- Mildly-Irradiated Rejuvenation Potion
+	[284871] = { 1317279 }, -- Transmute Legionite
+	-- Blacksmithing
+	[228118] = { 16741 }, -- Stronger-hold Gauntlets
+	[251433] = { 1252330 }, -- Officer's Wristguard
+	[251434] = { 1252331 }, -- Sentinel's Wristguard
+	[251435] = { 1252332 }, -- Warder's Wristguard
+	[251436] = { 1252333 }, -- Prefect's Wristguard
+	-- Cooking
+	[239021] = { 1225762, 1225763 }, -- Carrie's Cookbook: Specklefin Feast, Grand Lobster Banquet
+	-- Enchanting
+	[6343] = { 7451 },   -- Imbue Chest - Spirit
+	[6345] = { 7771 },   -- Imbue Cloak - Protection
+	[19447] = { 23802 }, -- Enchant Bracer - Healing
+	[215141] = { 439156 }, -- Enchanted Sigil: Innovation
+	[228979] = { 463866 }, -- Enchanted Sigil: Flowing Waters
+	[274391] = { 1219577 }, -- Enchant Off Hand - Superior Intellect
+	[274392] = { 1219578 }, -- Enchant Off Hand - Excellent Spirit
+	[274393] = { 1219579 }, -- Enchant Off Hand - Wisdom
+	-- Engineering
+	[215156] = { 435960 }, -- Hyperconductive Goldwrap
+	[264233] = { 1266936 }, -- Dimensional Transporter: Mt. Hyjal
+}
+
 -- Untranslated scrolls ("Scroll: CWAL"): item -> Comprehension skill needed to decipher it
 AM.COMPREHENSION = 3012 -- skill line
 AM.COMPREHENSION_SCROLLS = {

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.4.1 - 2027-01-01
+
+- Fixed recipe tooltips showing **Can learn** for characters that already learned it: the books that raise a profession to Expert (Expert Cookbook, Expert First Aid, Expert Fishing), Carrie's Cookbook, and recipes not named exactly like what they teach (the Transmute recipes, Elixir of Giants, Enchant Bracer - Healing and others).
+
 ## 2.4.0 - 2027-01-01
 
 - New **Points to spend** notice: when the character you are playing has talent or Legacy points to spend, a window says how many, with buttons that open the game's own windows. It is shown after you log in and whenever the character gets more points, never in combat. Check **Don't show this again** to turn it off for that character; the option **Points to spend notice** (Settings > Characters) turns it on again.

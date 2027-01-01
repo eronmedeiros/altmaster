@@ -227,6 +227,7 @@ Reagents from All Characters needs both the Professions and the Inventory module
   - **Can learn**: the alt can learn it now.
   - **Can learn at N (now X)**: the alt needs more skill.
   - **not scanned**: open the profession window on that alt once.
+- Books that raise a profession to Expert (Expert Cookbook...) show **Known** when the alt's maximum skill is already 225 or more.
 - Blueprints of the gathering professions (Mining, Herbalism, Skinning) work the same way; **not scanned** there means that the alt has to log in once.
 - Class books (Tome, Codex, Libram, Grimoire...) list every alt of that class, with its level: **Known**, **Can learn**, **Can learn at level N** or **not scanned** (log in once).
 - Untranslated scrolls ("Scroll: CWAL") list every Mage, with its Comprehension skill: **Can decipher**, **Can decipher at N (now X)** or **Comprehension not learned**.
