@@ -8,7 +8,7 @@
 ## X-Curse-Project-ID: 1893293
 ## IconTexture: Interface\AddOns\AltMaster\Media\Icon
 ## SavedVariables: AltMasterDB
-## OptionalDeps: Auctionator
+## OptionalDeps: Auctionator, Questie, QuestieDB
 
 Core\Core.lua
 Core\Scanner.lua
@@ -20,6 +20,8 @@ Core\GuildInfo.lua
 Core\Respec.lua
 Core\Learnables.lua
 Core\Gold.lua
+Core\QuestLog.lua
+Core\QuestData.lua
 #@do-not-package@
 Core\GoldDemo.lua
 #@end-do-not-package@
@@ -42,6 +44,8 @@ Windows\GuildWindow.lua
 UI\Inventory.lua
 UI\Guild.lua
 UI\Gold.lua
+UI\Quests.lua
+Windows\QuestWindow.lua
 Integrations\WorldMap.lua
 Integrations\WorldMap.xml
 Integrations\Minimap.lua

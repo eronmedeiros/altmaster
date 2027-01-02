@@ -8,7 +8,7 @@ AM.panelOrder = {}
 AM.sidePages = {}
 
 -- Module (Options page) each tab belongs to
-local PANEL_MODULE = { characters = "general", rest = "general", professions = "professions", inventory = "inventory", guild = "guild", gold = "gold" }
+local PANEL_MODULE = { characters = "general", rest = "general", professions = "professions", inventory = "inventory", guild = "guild", gold = "gold", quests = "quests" }
 
 -- Registers a tab with the characters' data, in the order of the .toc file.
 -- def = { key=, label=, icon= texture or function returning it (or nil and a tabard design), create=function(panel), refresh=function(panel),
@@ -436,6 +436,7 @@ AM.START_TABS = {
 	{ key = "inventory", label = "Inventory" },
 	{ key = "guild", label = "Guild Bank" },
 	{ key = "gold", label = "Gold" },
+	{ key = "quests", label = "Quests" },
 	{ key = "settings", label = "Settings" },
 	{ key = "about", label = "About AltMaster" },
 	{ key = "last", label = "Last tab used" },
@@ -575,11 +576,13 @@ SlashCmdList.ALTMASTER = function(msg)
 		AM:ShowPanel("guild")
 	elseif msg == "gold" then
 		AM:ShowPanel("gold")
+	elseif msg == "quest" or msg == "quests" then
+		AM:ShowPanel("quests")
 	elseif msg == "options" or msg == "config" then
 		AM:OpenOptions()
 	elseif msg == "help" then
 		AM.Print("/am - toggle the window")
-		AM.Print("/am chars | rest | prof | inv | guild | gold - open a specific tab")
+		AM.Print("/am chars | rest | prof | inv | guild | gold | quests - open a specific tab")
 		AM.Print("/am minimap - show/hide the minimap button")
 		AM.Print("/am options - open AltMaster's options")
 	else

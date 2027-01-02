@@ -33,11 +33,15 @@ local MODULES = {
 		"Gold earned and spent by each character per day, week or month, with a chart.",
 		"Where the gold came from and went to: loot, quests, merchants, repairs, auctions, flights...",
 	} },
+	{ key = "quests", title = "Quests", tab = "Quests tab", lines = {
+		"Class quests and quests of each dungeon done by every character (needs the Questie addon).",
+		"The sequence of the quests, the state of each one, and where it starts.",
+	} },
 }
 
 local COMMANDS = {
 	{ "/am", "open or close this window" },
-	{ "/am chars  ·  /am rest  ·  /am prof  ·  /am inv  ·  /am guild  ·  /am gold", "open a tab" },
+	{ "/am chars  ·  /am rest  ·  /am prof  ·  /am inv  ·  /am guild  ·  /am gold  ·  /am quests", "open a tab" },
 	{ "/am minimap", "show or hide the minimap button" },
 	{ "/am options", "open the options in the game's Options window" },
 }

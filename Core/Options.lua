@@ -207,6 +207,9 @@ AM.OPTION_PAGES = {
 		{ kind = "checkbox", tbl = Modules, key = "gold", module = "gold", default = true, label = "Gold",
 			tooltip = "Gold tab: gold earned and spent by each character per day, week or month, and where it came from." .. OFF_NOTE,
 			onChange = ModuleChanged },
+		{ kind = "checkbox", tbl = Modules, key = "quests", module = "quests", default = true, label = "Quests",
+			tooltip = "Quests tab: class and dungeon quests done by each character, and their sequences. Needs the Questie addon." .. OFF_NOTE,
+			onChange = ModuleChanged },
 	} },
 
 	{ key = "appearance", title = "Appearance", items = {
@@ -246,6 +249,7 @@ AM.OPTION_PAGES = {
 		ScaleOption("talents", "Talents window", "the Talents window"),
 		ScaleOption("legacy", "Legacy window", "the Legacy window"),
 		ScaleOption("guildInfo", "Guild window", "the guild window (More Info, in the Guild Bank tab)"),
+		ScaleOption("quests", "Quests window", "the window with the sequence of the quests (Quests tab)"),
 	} },
 
 	{ key = "characters", title = "Characters", module = "general", items = {
@@ -412,6 +416,21 @@ AM.OPTION_PAGES = {
 		BarsOption("day", "Days shown", 30, 7, 90),
 		BarsOption("week", "Weeks shown", 12, 4, 52),
 		BarsOption("month", "Months shown", 12, 3, 60),
+	} },
+
+	{ key = "quests", title = "Quests", module = "quests", items = {
+		{ kind = "checkbox", tbl = Settings_, key = "questStartable", default = false, dependsOn = "quests",
+			label = "Only dungeons with quests to do now",
+			tooltip = "Quests tab: hides the dungeons where no character has a quest in progress or one it can start now. Same as the checkbox in that tab.",
+			onChange = function() AM:RefreshUI("quests") end },
+		{ kind = "checkbox", tbl = Settings_, key = "questRaids", default = false, dependsOn = "quests",
+			label = "Show raids",
+			tooltip = "Quests tab: adds a row for each raid (Onyxia's Lair, Hyjal Summit and The Barrow Deeps).",
+			onChange = function() AM:RefreshUI("quests") end },
+		{ kind = "checkbox", tbl = Settings_, key = "questSet2", default = false, dependsOn = "quests",
+			label = "Show Dungeon Set 2 (Tier 0.5)",
+			tooltip = "Quests tab: adds a row for the sequence that upgrades the level 60 dungeon armor sets. It goes through several dungeons, so it is not counted in any of them.",
+			onChange = function() AM:RefreshUI("quests") end },
 	} },
 
 	{ key = "tooltips", title = "Tooltips", items = {

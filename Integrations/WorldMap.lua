@@ -208,6 +208,23 @@ function AM:ShowOnMap(c)
 	WorldMapFrame:Raise()
 end
 
+-- Opens the world map on a place (x, y: 0 to 100), with the game's own map pin there when it allows one
+function AM:ShowPlaceOnMap(mapID, x, y)
+	if InCombatLockdown() then
+		AM.Print("The world map cannot be opened from here in combat.")
+		return
+	end
+	if not (OpenWorldMap and WorldMapFrame) then return end
+	if C_Map.SetUserWaypoint and UiMapPoint and C_Map.CanSetUserWaypointOnMap and C_Map.CanSetUserWaypointOnMap(mapID) then
+		C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(mapID, x / 100, y / 100))
+	end
+	OpenWorldMap(mapID)
+	if not WorldMapFrame:IsShown() then return end
+	AM.SetGameWindowAbove("map", true)
+	if self.frame then self.frame:Raise() end
+	WorldMapFrame:Raise()
+end
+
 -- The map button and the faces belong to the General module
 function AM:UpdateWorldMap()
 	if button then

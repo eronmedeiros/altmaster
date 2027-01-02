@@ -9,7 +9,7 @@ A World of Warcraft **Forever** addon (client 1.60.x, `## Interface: 16001`) to 
 | Command | Action |
 |---|---|
 | `/am` or `/altmaster` | Toggle the main window |
-| `/am chars` · `/am rest` (or `xp`, `buffs`) · `/am prof` · `/am inv` · `/am guild` · `/am gold` | Open a specific tab |
+| `/am chars` · `/am rest` (or `xp`, `buffs`) · `/am prof` · `/am inv` · `/am guild` · `/am gold` · `/am quests` | Open a specific tab |
 | `/am minimap` | Show/hide the minimap button |
 | `/am options` | Open AltMaster's options |
 | `/am help` | List the commands |
@@ -114,6 +114,13 @@ AltMaster's windows are above the game's. While a window of the game is open (ch
 - **Not tracked** (changed while AltMaster was not running, e.g. the addon was disabled) is never part of the result.
 - **Reset history**: right-click a character, or select it and use the button. It asks first, and erases everything recorded for that character. Removing a character from AltMaster erases it too.
 
+### Quests tab
+- Needs the [Questie](https://www.curseforge.com/wow/addons/questie) addon: the quests are read from it every session, so they follow its updates. Without it only this tab is empty.
+- One row for the class quests and one for each dungeon, by level; one column per character, in alphabetical order, with its level. When they do not all fit, use the arrows at the top right or Shift + mouse wheel.
+- Each cell shows the quests done and the total for that character (faction, race, class and professions): green = all done, yellow with `!` = there is something to do now, white = waiting for another quest, grey = level too low, `-` = no quests, `*` = log in once with the character.
+- Not counted: repeatable and holiday quests, and optional ones that only lead to another quest. Of quests that exclude each other, one is enough.
+- Click a cell to open a window with the sequences, the state of each quest, its requirements, where it starts and ends, and **Show on Map**.
+
 ### Talents window
 - Opened from the Talents column of the Characters tab. The game's Talents window only shows the logged-in character, so AltMaster rebuilds it from the saved talents, following the game's Forever Talents window: same size and art, class background, the three trees side by side with their header (icon, name, points spent), square talent buttons with their rank (yellow = maxed, green = partly spent, grey = no points in it; unspent points are shown in green in the unspent points box), arrows between talents, the unspent points box and the Primary/Secondary tabs (checkmark on the active one).
 - Read-only: talent tooltips show the spell and the rank; shift-click links the spell. **Copy loadout** shows the loadout as text, ready to import in the game.
@@ -159,12 +166,12 @@ Options > AddOns > **AltMaster** (or `/am options`), or the **Settings** side ta
 | AltMaster ("General" in the Settings tab) | Opening tab: the tab shown every time AltMaster is opened (Characters, Rest & Buffs, Professions, Inventory, Guild Bank, Gold, Settings, About or Last tab used) | Characters |
 | AltMaster | Lock AltMaster window (no moving, no resizing) | off |
 | AltMaster | ESC closes all windows of the same kind (off = one window per ESC) | on |
-| AltMaster | Modules: General (Characters and Rest & Buffs tabs), Professions, Inventory, Guild Bank, Gold | on |
+| AltMaster | Modules: General (Characters and Rest & Buffs tabs), Professions, Inventory, Guild Bank, Gold, Quests | on |
 | Appearance | Tab position: Right, Left (icons) or Bottom (names only) | Right |
 | Appearance | Character icon in the tabs: Class, Race or Spec (the talent tree with the most points) | Class |
 | Appearance | 3D model of other characters (Character Info window; off = only the logged-in character has one; the model is a generic one) | off |
 | Appearance | Gold precision: smallest coin shown (0g 0s 0c, 0g 0s or 0g), one option each for the total at the top and the Characters, Inventory, Guild Bank and Gold tabs | 0g 0s 0c |
-| Appearance | Window scale (70%–150%), one option per window: AltMaster, Profession, Character Info, Talents, Legacy and Guild | 100% |
+| Appearance | Window scale (70%–150%), one option per window: AltMaster, Profession, Character Info, Talents, Legacy, Guild and Quests | 100% |
 | Characters | Default sort: Name, Level, Location, Hearthstone, Gold or Last login | Level |
 | Characters | Columns shown: Location, Hearthstone, Gold, Mail, Talents, Legacy points, Respec cost, Transmog, Last login | all |
 | Rest & Buffs | Tab icon: any buff the classes can cast | Power Word: Fortitude |
@@ -196,6 +203,9 @@ Options > AddOns > **AltMaster** (or `/am options`), or the **Settings** side ta
 | Gold | Chart: days shown (7–90) | 30 |
 | Gold | Chart: weeks shown (4–52) | 12 |
 | Gold | Chart: months shown (3–60) | 12 |
+| Quests | Only dungeons with quests to do now | off |
+| Quests | Show raids | off |
+| Quests | Show Dungeon Set 2 (Tier 0.5) | off |
 | Tooltips | Items: counts on alts | on |
 | Tooltips | Items: guild bank counts | on |
 | Tooltips | Recipes: status on alts | on |
@@ -217,6 +227,7 @@ Each module can be turned off. A module that is off only hides its information (
 | Inventory | Inventory tab: bags, bank, equipment and equipment sets, mail, auctions, the Character Info window, item count tooltips |
 | Guild Bank | Guild Bank tab: guild banks, guild bank counts in item tooltips |
 | Gold | Gold tab: gold earned and spent by each character |
+| Quests | Quests tab: class and dungeon quests of each character (needs Questie) |
 
 Reagents from All Characters needs both the Professions and the Inventory modules. If every module is off, the AltMaster window opens on its Settings tab.
 
@@ -284,6 +295,8 @@ Open an issue at https://github.com/eronmedeiros/altmaster/issues/new with what 
 | `Core/BuffData.lua` | Spell IDs of consumables and class buffs (generated from the game's data) |
 | `Core/ZoneData.lua` | Area IDs of the places of each zone (generated from the game's data), to show the zone of a Hearthstone |
 | `Core/Learnables.lua` | Class books, gathering blueprints and untranslated scrolls, and which of them each character learned |
+| `Core/QuestLog.lua` | Completed quests and quest log of each character |
+| `Core/QuestData.lua` | Class and dungeon quests, read from Questie, and their state for each character |
 | `Core/Options.lua` | The options (one list for both places) and the page in the game's Options window |
 | **UI/** | **Main window and its tabs** |
 | `UI/Widgets.lua` | Reusable UI widgets and helpers (windows, scroll list, sortable table, XP bar, item button, search box, side tab, item grid, character sort) |
@@ -294,9 +307,11 @@ Open an issue at https://github.com/eronmedeiros/altmaster/issues/new with what 
 | `UI/Professions.lua` | Professions tab; opens the game's profession window above AltMaster |
 | `UI/Inventory.lua` | Inventory tab |
 | `UI/Guild.lua` | Guild Bank tab |
+| `UI/Quests.lua` | Quests tab |
 | `UI/About.lua` | About side tab |
 | `UI/Settings.lua` | Settings side tab (same options as the game's Options window) |
 | **Windows/** | **Windows opened above the main one** |
+| `Windows/QuestWindow.lua` | Sequences of the quests of a cell of the Quests tab |
 | `Windows/ProfessionWindow.lua` | Profession window for offline characters, modeled on the game's Forever profession window |
 | `Windows/ProfessionOverview.lua` | Overview tab of that window: a card per profession, with its rank bar and spells |
 | `Windows/ReagentSection.lua` | Reagent lists drawn like the game's; adds "Reagents from All Characters" to the game's profession window |

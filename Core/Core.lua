@@ -91,7 +91,7 @@ local DEFAULTS = {
 			mail = true, talents = true, legacy = true, respec = true, transmog = true,
 			worldBuffs = true, otherBuffs = true }, -- Rest & Buffs tab, like experience
 		-- Scale of each kind of window (UI/Widgets.lua, AM.WindowScale)
-		scales = { main = 1, profession = 1, character = 1, talents = 1, legacy = 1, guildInfo = 1 },
+		scales = { main = 1, profession = 1, character = 1, talents = 1, legacy = 1, guildInfo = 1, quests = 1 },
 		floatButton = { show = false, size = 40, locked = false }, -- floating button to open AltMaster (Integrations/Shortcuts.lua)
 		startTab = "characters",    -- tab shown when AltMaster is opened ("last": the last one used)
 		tabPosition = "right",       -- main window: tabs on the "right", "left" (icons) or "bottom" (text)
@@ -135,6 +135,9 @@ local DEFAULTS = {
 		reagentsIncludeMail = true,  -- count mail in that list
 		mapShowPins = true,          -- world map: faces shown (left-click on the map button)
 		mapHidden = {},              -- world map: [guid] = true for characters whose icon is hidden (Integrations/WorldMap.lua)
+		questRaids = false,          -- Quests tab: a row for each raid
+		questSet2 = false,           -- Quests tab: a row for Dungeon Set 2 (Tier 0.5)
+		questStartable = false,      -- Quests tab: only the dungeons with quests some character can do now
 		-- Modules the player can turn off (Options page). A module that is off only hides its tabs,
 		-- tooltip lines and windows' information; its data is still recorded.
 		modules = {
@@ -143,6 +146,7 @@ local DEFAULTS = {
 			inventory = true,    -- bags, bank, equipment, mail, auctions, item count tooltips
 			guild = true,        -- guild banks, guild bank counts in item tooltips
 			gold = true,         -- gold history (Gold tab)
+			quests = true,       -- class and dungeon quests (Quests tab)
 		},
 	},
 }
@@ -177,6 +181,7 @@ function AM:OnModuleChanged()
 	if self.UpdateWorldMap then self:UpdateWorldMap() end
 	if self.CharacterWindowRefresh then self:CharacterWindowRefresh() end
 	if self.GuildWindowRefresh then self:GuildWindowRefresh() end
+	if self.QuestWindowRefresh then self:QuestWindowRefresh() end
 	self:RefreshUI()
 end
 
