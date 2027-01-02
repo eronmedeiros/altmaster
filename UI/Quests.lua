@@ -2,16 +2,18 @@
 -- (columns). The quests come from the Questie addon (Core/QuestData.lua).
 local _, AM = ...
 
-local TOP_H = 28      -- checkbox and arrows, above the table
-local HEADER_H = 48   -- name, last name of the long ones, level
+local TOP_H = 28      -- checkbox and which characters are shown, above the table
+local BAR_H = 24      -- horizontal scroll bar, under the table
+local HEADER_H = 50   -- first name, last name, level
 local ROW_H = 26
 local NAME_W = 216    -- column of the dungeons
-local COL_MIN, COL_MAX = 108, 170
-local LONG_NAME = 15  -- characters: a longer name has its last name in a line of its own
+local COL_MIN, COL_MAX = 70, 170 -- a column is never narrower than the longest first or last name
+local COL_PADDING = 12
 
 local rows, chars = {}, {} -- what is shown: see Refresh
 local first = 1            -- first character shown, when they do not all fit
 local shownCount, columnW = 0, COL_MIN
+local neededW = COL_MIN    -- see NeededWidth
 
 local COLORS = {
 	done = "|cff20ff20", now = "|cffffd100", waiting = "|cffffffff", low = "|cff808080",
@@ -130,78 +132,104 @@ local function CreateTitle(header)
 	local title = CreateFrame("Frame", nil, header)
 	title:SetHeight(HEADER_H)
 	title:EnableMouse(true)
-	title.text = title:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	title.text:SetPoint("BOTTOMLEFT", 2, 5)
-	title.text:SetPoint("BOTTOMRIGHT", -2, 5)
-	title.text:SetJustifyH("CENTER")
-	title.text:SetJustifyV("BOTTOM")
-	title.text:SetWordWrap(false)
+	-- One text per line: a text that does not wrap only shows its first line. From the bottom up, so
+	-- that a single name is right above the level.
+	title.level = AM.CreateText(title, "GameFontDisableSmall", "CENTER")
+	title.level:SetPoint("BOTTOMLEFT", 2, 5)
+	title.level:SetPoint("BOTTOMRIGHT", -2, 5)
+	title.last = AM.CreateText(title, "GameFontHighlight", "CENTER")
+	title.last:SetPoint("BOTTOMLEFT", title.level, "TOPLEFT", 0, 2)
+	title.last:SetPoint("BOTTOMRIGHT", title.level, "TOPRIGHT", 0, 2)
+	title.first = AM.CreateText(title, "GameFontHighlight", "CENTER")
+	title.first:SetPoint("BOTTOMLEFT", title.last, "TOPLEFT", 0, 1)
+	title.first:SetPoint("BOTTOMRIGHT", title.last, "TOPRIGHT", 0, 1)
 	title:SetScript("OnEnter", HeaderTooltip)
 	title:SetScript("OnLeave", GameTooltip_Hide)
 	return title
 end
 
--- The name in the color of the class, in two lines when it is long, and the level under it
-local function TitleText(c)
-	local name = c.name or "?"
-	local given, last = name:match("^(%S+)%s+(.+)$")
-	if last and strlenutf8(name) > LONG_NAME then name = given .. "\n" .. last end
+-- First and last name, in the color of the class; no first name when there is a single one
+local function TitleNames(c)
+	local given, last = (c.name or "?"):match("^(%S+)%s+(.+)$")
 	local r, g, b = AM.ClassColor(c.class)
-	local text = string.format("|cff%02x%02x%02x%s|r", r * 255, g * 255, b * 255, name)
-	-- A color code does not go on to the next line in every client
-	if last then text = text:gsub("\n", string.format("|r\n|cff%02x%02x%02x", r * 255, g * 255, b * 255)) end
-	if AM:IsCurrent(c) then text = text .. " |cff20ff20•|r" end
-	return text .. "\n|cffb0b0b0Lvl " .. (c.level or "?") .. "|r"
+	local color = string.format("|cff%02x%02x%02x", r * 255, g * 255, b * 255)
+	last = color .. (last or c.name or "?") .. "|r"
+	if AM:IsCurrent(c) then last = last .. " |cff20ff20•|r" end
+	return given and color .. given .. "|r", last
+end
+
+local function FillTitle(title, c)
+	title.char = c
+	local given, last = TitleNames(c)
+	title.first:SetText(given or "")
+	title.last:SetText(last)
+	title.level:SetText("Lvl " .. (c.level or "?"))
+end
+
+-- Width of a column that shows every first and last name whole
+local function NeededWidth(panel)
+	local needed = COL_MIN
+	for _, c in ipairs(chars) do
+		local given, last = TitleNames(c)
+		for _, text in ipairs({ last, given }) do
+			panel.ruler:SetText(text)
+			needed = math.max(needed, math.ceil(panel.ruler:GetUnboundedStringWidth()) + COL_PADDING)
+		end
+	end
+	return needed
 end
 
 ---------------------------------------------------------------------------
 -- Tab
 ---------------------------------------------------------------------------
--- Columns that fit in the panel, and their titles
-local function Layout(panel)
+-- Columns that fit in the panel, and their titles. fromBar: called by the scroll bar, which is already
+-- in its place.
+local function Layout(panel, fromBar)
 	local header = panel.header
 	local width = math.max(0, header:GetWidth() - NAME_W)
-	shownCount = math.min(#chars, math.max(1, math.floor(width / COL_MIN)))
-	columnW = math.min(COL_MAX, math.floor(width / math.max(1, shownCount)))
+	shownCount = math.min(#chars, math.max(1, math.floor(width / neededW)))
+	columnW = math.min(math.max(COL_MAX, neededW), math.floor(width / math.max(1, shownCount)))
 	first = math.max(1, math.min(first, #chars - shownCount + 1))
 	for i = 1, math.max(shownCount, #header.titles) do
 		local title = header.titles[i]
 		local char = i <= shownCount and chars[first + i - 1]
 		if char then
 			if not title then title = CreateTitle(header); header.titles[i] = title end
-			title.char = char
 			title:ClearAllPoints()
 			title:SetPoint("BOTTOMLEFT", NAME_W + (i - 1) * columnW, 0)
 			title:SetWidth(columnW)
-			title.text:SetText(TitleText(char))
+			FillTitle(title, char)
 			title:Show()
 		elseif title then
 			title:Hide()
 		end
 	end
-	local scrolls = shownCount < #chars
-	panel.left:SetShown(scrolls)
-	panel.right:SetShown(scrolls)
-	panel.range:SetShown(scrolls)
-	panel.left:SetEnabled(first > 1)
-	panel.right:SetEnabled(first + shownCount <= #chars)
+	local hidden = #chars - shownCount
+	panel.bar:SetShown(hidden > 0)
+	panel.range:SetShown(hidden > 0)
+	panel.list:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -20, hidden > 0 and 18 + BAR_H or 18)
+	if hidden > 0 and not fromBar then
+		panel.bar:SetPanExtentPercentage(1 / hidden) -- its arrows move one character
+		panel.bar:SetVisibleExtentPercentage(shownCount / #chars)
+		panel.bar:SetScrollPercentage((first - 1) / hidden)
+	end
 	panel.range:SetText(string.format("Characters %d-%d of %d", first, first + shownCount - 1, #chars))
 	panel.list:SetList(rows)
 end
 
-local function CreateArrow(panel, direction, step)
-	local b = CreateFrame("Button", nil, panel)
-	b:SetSize(26, 26)
-	local path = "Interface\\Buttons\\UI-SpellbookIcon-" .. direction .. "Page-"
-	b:SetNormalTexture(path .. "Up")
-	b:SetPushedTexture(path .. "Down")
-	b:SetDisabledTexture(path .. "Disabled")
-	b:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
-	b:SetScript("OnClick", function()
-		first = first + step * math.max(1, shownCount - 1)
-		Layout(panel)
-	end)
-	return b
+-- The horizontal scroll bar. It moves by whole columns: only the ones shown exist.
+local function CreateBar(panel)
+	local bar = AM.CreateHorizontalScrollBar(panel)
+	bar:SetPoint("BOTTOMLEFT", NAME_W, 20)
+	bar:SetPoint("BOTTOMRIGHT", -20, 20)
+	bar:RegisterCallback("OnScroll", function(_, position)
+		local index = math.floor(position * math.max(0, #chars - shownCount) + 0.5) + 1
+		if index == first then return end
+		first = index
+		Layout(panel, true)
+	end, panel)
+	bar:Hide()
+	return bar
 end
 
 local function Create(panel)
@@ -218,12 +246,9 @@ local function Create(panel)
 	check:SetHitRectInsets(0, -check.label:GetStringWidth() - 5, 0, 0)
 	panel.check = check
 
-	panel.right = CreateArrow(panel, "Next", 1)
-	panel.right:SetPoint("TOPRIGHT", -18, 0)
-	panel.left = CreateArrow(panel, "Prev", -1)
-	panel.left:SetPoint("RIGHT", panel.right, "LEFT", -2, 0)
+	panel.bar = CreateBar(panel)
 	panel.range = AM.CreateText(panel, "GameFontHighlightSmall", "RIGHT")
-	panel.range:SetPoint("RIGHT", panel.left, "LEFT", -6, 0)
+	panel.range:SetPoint("TOPRIGHT", -20, -8)
 
 	local header = CreateFrame("Frame", nil, panel)
 	header:SetHeight(HEADER_H)
@@ -236,6 +261,8 @@ local function Create(panel)
 	header.line:SetPoint("BOTTOMLEFT")
 	header.line:SetPoint("BOTTOMRIGHT")
 	panel.header = header
+	panel.ruler = AM.CreateText(header, "GameFontHighlight") -- measures the names (NeededWidth)
+	panel.ruler:Hide()
 
 	panel.list = AM.CreateScrollList(panel, ROW_H, InitRow, FillRow)
 	panel.list:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -2)
@@ -259,7 +286,16 @@ local function Create(panel)
 
 	panel.empty = AM.CreateText(panel, "GameFontNormal", "CENTER", 520)
 	panel.empty:SetWordWrap(true)
-	panel.empty:SetPoint("CENTER")
+	panel.empty:SetPoint("CENTER", 0, 30)
+	-- For players who do not want Questie: turns the Quests module off
+	panel.hide = AM.CreateButton(panel, "Hide This Tab", 160, function()
+		PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+		AltMasterDB.settings.modules.quests = false
+		AM:OnModuleChanged()
+		AM.Print("Quests tab hidden. To show it again, turn on the Quests module in AltMaster's Settings tab.")
+	end)
+	panel.hide:SetPoint("TOP", panel.empty, "BOTTOM", 0, -16)
+	panel.hide:Hide()
 
 	panel.hint = AM.CreateText(panel, "GameFontDisable", "LEFT")
 	panel.hint:SetPoint("BOTTOMLEFT", 2, 0)
@@ -267,7 +303,7 @@ local function Create(panel)
 end
 
 local MESSAGES = {
-	missing = "This tab needs the Questie addon.\n\n|cffffffffThe quests, their order and their places are read from it. Install it, or turn it on in the AddOns list, and reload the interface.\n\nThe quests your characters complete are recorded meanwhile.|r",
+	missing = "This tab needs the Questie addon.\n\n|cffffffffThe quests, their order and their places are read from it. Install it, or turn it on in the AddOns list, and reload the interface.\n\nThe quests your characters complete are recorded meanwhile.\n\nIf you do not want to use Questie, you can hide this tab. The Quests module in the Settings tab shows it again.|r",
 	old = "The installed version of Questie or QuestieDB does not work with this tab.\n\n|cffffffffUpdate Questie, QuestieDB and AltMaster, then reload the interface.|r",
 	waiting = "Waiting for Questie to finish loading...",
 	error = "The quests could not be read from Questie.\n\n|cffffffffUpdate Questie, QuestieDB and AltMaster, then reload the interface.|r",
@@ -293,9 +329,9 @@ local function Refresh(panel)
 	local ready = status == "ready"
 	for _, part in ipairs({ "check", "header", "list", "hint" }) do panel[part]:SetShown(ready) end
 	panel.empty:SetShown(not ready)
+	panel.hide:SetShown(status == "missing")
 	if not ready then
-		panel.left:Hide()
-		panel.right:Hide()
+		panel.bar:Hide()
 		panel.range:Hide()
 		panel.empty:SetText(MESSAGES[status] or string.format("Reading the quests from Questie... %d%%", (progress or 0) * 100))
 		return
@@ -318,8 +354,9 @@ local function Refresh(panel)
 		end
 		if now or not only or group.class then table.insert(rows, entry) end
 	end
+	neededW = NeededWidth(panel)
 	Layout(panel)
 end
 
-AM:RegisterPanel({ key = "quests", label = "Quests", icon = "Interface\\Icons\\INV_Misc_Book_08",
+AM:RegisterPanel({ key = "quests", label = "Quests", atlas = "questlog-tab-icon-quest",
 	create = Create, refresh = Refresh })

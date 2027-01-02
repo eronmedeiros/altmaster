@@ -208,7 +208,7 @@ AM.OPTION_PAGES = {
 			tooltip = "Gold tab: gold earned and spent by each character per day, week or month, and where it came from." .. OFF_NOTE,
 			onChange = ModuleChanged },
 		{ kind = "checkbox", tbl = Modules, key = "quests", module = "quests", default = true, label = "Quests",
-			tooltip = "Quests tab: class and dungeon quests done by each character, and their sequences. Needs the Questie addon." .. OFF_NOTE,
+			tooltip = "Quests tab: class and dungeon quests done by each character, and their sequences. Needs the Questie addon: turn this off to hide the tab if you do not use it." .. OFF_NOTE,
 			onChange = ModuleChanged },
 	} },
 

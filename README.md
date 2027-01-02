@@ -116,8 +116,8 @@ AltMaster's windows are above the game's. While a window of the game is open (ch
 - **Reset history**: right-click a character, or select it and use the button. It asks first, and erases everything recorded for that character. Removing a character from AltMaster erases it too.
 
 ### Quests tab
-- Needs the [Questie](https://www.curseforge.com/wow/addons/questie) addon: the quests are read from it every session, so they follow its updates. Without it only this tab is empty.
-- One row for the class quests and one for each dungeon, by level; one column per character, in alphabetical order, with its level. When they do not all fit, use the arrows at the top right or Shift + mouse wheel.
+- Needs the [Questie](https://www.curseforge.com/wow/addons/questie) addon: the quests are read from it every session, so they follow its updates. Without it only this tab is empty: **Hide This Tab** there, or the **Quests** module in the options, removes it.
+- One row for the class quests and one for each dungeon, by level; one column per character, in alphabetical order, with the first name above the last name and the level under them. When they do not all fit, use the scroll bar under the table or Shift + mouse wheel.
 - Each cell shows the quests done and the total for that character (faction, race, class and professions): green = all done, yellow with `!` = there is something to do now, white = waiting for another quest, grey = level too low, `-` = no quests, `*` = log in once with the character.
 - Not counted: repeatable and holiday quests, and optional ones that only lead to another quest. Of quests that exclude each other, one is enough.
 - Click a cell to open a window with the sequences, the state of each quest, its requirements, where it starts and ends, and **Show on Map**.

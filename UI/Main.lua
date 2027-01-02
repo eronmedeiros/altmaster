@@ -12,6 +12,7 @@ local PANEL_MODULE = { characters = "general", rest = "general", professions = "
 
 -- Registers a tab with the characters' data, in the order of the .toc file.
 -- def = { key=, label=, icon= texture or function returning it (or nil and a tabard design), create=function(panel), refresh=function(panel),
+--   atlas= art of the game's own side tabs, instead of icon,
 --   onOpen= optional function, called before the page is shown in place of another one }
 function AM:RegisterPanel(def)
 	def.module = def.module or PANEL_MODULE[def.key]
@@ -28,6 +29,16 @@ end
 
 local function SetTabIcon(def)
 	local tab, icon, design = def.sideTab, def.icon, nil
+	if def.atlas then
+		-- Art made for these tabs (the world map's): in its own size, over the brown stone of the windows
+		if not AM.SetAtlasOr(tab.Icon, "ui-background-rock-brown") then tab.Icon:SetColorTexture(0.17, 0.12, 0.08) end
+		if not tab.Symbol then
+			tab.Symbol = tab:CreateTexture(nil, "ARTWORK", nil, 1)
+			tab.Symbol:SetPoint("CENTER", tab.Icon) -- moves with the icon when clicked
+		end
+		tab.Symbol:SetAtlas(def.atlas, true)
+		return
+	end
 	if type(icon) == "function" then icon, design = icon() end
 	if design then
 		-- A guild's tabard (Core/Scanner.lua): its emblem over its background color

@@ -510,10 +510,11 @@ local function QuestName(id)
 	return q and q.name or (lib and lib.Quest.name(id)) or ("Quest " .. id)
 end
 
--- What the quest asks for besides the level: { { text =, met = bool }, ... }
+-- What the quest asks for besides the level: { { text =, met = bool, tag = }, ... }
+-- tag: for a quest that does not have to be finished, what is asked of it, in the words of Questie.
 function AM.QuestNeeds(ctx, id)
 	local q, needs = quests[id], {}
-	local function Need(text, met) table.insert(needs, { text = text, met = met and true or false }) end
+	local function Need(text, met, tag) table.insert(needs, { text = text, met = met and true or false, tag = tag }) end
 	if #q.anyOf > 0 then
 		local names, met = {}, AnyOf(q.anyOf, ctx.done)
 		for _, before in ipairs(q.anyOf) do
@@ -530,9 +531,9 @@ function AM.QuestNeeds(ctx, id)
 		end
 	end
 	if #q.activeWith > 0 then
-		Need(QuestName(q.activeWith[1]) .. " accepted", AnyOf(q.activeWith, ctx.done, ctx.log))
+		Need(QuestName(q.activeWith[1]), AnyOf(q.activeWith, ctx.done, ctx.log), "in your quest log or finished")
 	end
-	if q.parent ~= 0 then Need(QuestName(q.parent) .. " in the quest log", ctx.log[q.parent]) end
+	if q.parent ~= 0 then Need(QuestName(q.parent), ctx.log[q.parent], "in your quest log") end
 	if q.skill and PROFESSION[q.skill.id] then
 		local prof = ctx.char.profs and ctx.char.profs[q.skill.id]
 		Need(string.format("%s %d", prof and prof.name or "Profession", q.skill.rank), prof and (prof.rank or 0) >= q.skill.rank)

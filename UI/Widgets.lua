@@ -89,6 +89,26 @@ function AM.WindowScale(scaleKey)
 	return scales and scales[scaleKey] or 1
 end
 
+-- Background and inner frame of the game's profession window, instead of an inset's marble.
+-- parent: the frame that draws them.
+local function StyleInset(inset, parent)
+	local background = parent:CreateTexture(nil, "BACKGROUND", nil, -4)
+	background:SetAllPoints(inset)
+	if AM.SetAtlasOr(background, "Professions-background-summarylist") then
+		inset.Bg:Hide()
+		if #AM.DrawSliced(parent, "BORDER", inset, "common-insideframe", 32, 32) > 0 then inset.NineSlice:Hide() end
+	else
+		background:Hide()
+	end
+end
+
+-- Pane of a window, with the same look as the main window's
+function AM.CreateInset(parent)
+	local inset = CreateFrame("Frame", nil, parent, "InsetFrameTemplate")
+	StyleInset(inset, inset)
+	return inset
+end
+
 -- Main window: portrait frame, title, close button and "Inset"
 function AM.CreateWindow(name, width, height, title, icon)
 	local f = CreateFrame("Frame", name, UIParent, "ButtonFrameTemplate")
@@ -100,15 +120,7 @@ function AM.CreateWindow(name, width, height, title, icon)
 	f.Inset:ClearAllPoints()
 	f.Inset:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -60)
 	f.Inset:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -6, 4)
-	-- Background and inner frame of the game's profession window, instead of the inset's marble
-	local background = f:CreateTexture(nil, "BACKGROUND", nil, -4)
-	background:SetAllPoints(f.Inset)
-	if AM.SetAtlasOr(background, "Professions-background-summarylist") then
-		f.Inset.Bg:Hide()
-		if #AM.DrawSliced(f, "BORDER", f.Inset, "common-insideframe", 32, 32) > 0 then f.Inset.NineSlice:Hide() end
-	else
-		background:Hide()
-	end
+	StyleInset(f.Inset, f)
 	return f
 end
 
@@ -178,6 +190,90 @@ function AM.CreateScrollList(parent, rowHeight, initRow, fillRow, heightOf)
 	end
 
 	return box, bar
+end
+
+-- Draws an atlas a quarter turn counterclockwise: its top goes to the left. part: how much of it, from
+-- the top (1 = all).
+local function SetAtlasTurned(texture, atlas, part)
+	local info = C_Texture.GetAtlasInfo(atlas)
+	if not info then return end
+	local left, right, top = info.leftTexCoord, info.rightTexCoord, info.topTexCoord
+	local bottom = top + (info.bottomTexCoord - top) * (part or 1)
+	texture:SetTexture(info.file or info.filename)
+	texture:SetTexCoord(right, top, left, top, right, bottom, left, bottom)
+end
+
+-- Horizontal scroll bar that looks like the vertical ones (MinimalScrollBar). The game has no such
+-- template: this is its older horizontal bar, which does the work, with the vertical one's art turned.
+-- 17 high; same methods and OnScroll callback as the game's scroll bars.
+function AM.CreateHorizontalScrollBar(parent)
+	local bar = CreateFrame("EventFrame", nil, parent, "WowTrimHorizontalScrollBar")
+	bar:SetHeight(17)
+	for _, region in ipairs({ bar:GetRegions() }) do region:Hide() end
+	bar.Background:Hide()
+
+	local track, thumb = bar.Track, bar.Track.Thumb
+	track:ClearAllPoints()
+	track:SetPoint("LEFT", 19, 0)
+	track:SetPoint("RIGHT", -19, 0)
+	track:SetHeight(8)
+
+	-- Two round ends and a middle part that stretches
+	local function CreatePieces(frame)
+		local first, middle, last = frame:CreateTexture(nil, "ARTWORK"), frame:CreateTexture(nil, "ARTWORK"), frame:CreateTexture(nil, "ARTWORK")
+		first:SetSize(8, 8)
+		first:SetPoint("LEFT")
+		last:SetSize(8, 8)
+		last:SetPoint("RIGHT")
+		middle:SetPoint("TOPLEFT", first, "TOPRIGHT")
+		middle:SetPoint("BOTTOMRIGHT", last, "BOTTOMLEFT")
+		return first, middle, last
+	end
+	local trackFirst, trackMiddle, trackLast = CreatePieces(track)
+	SetAtlasTurned(trackFirst, "minimal-scrollbar-track-top")
+	SetAtlasTurned(trackMiddle, "!minimal-scrollbar-track-middle")
+	SetAtlasTurned(trackLast, "minimal-scrollbar-track-bottom")
+
+	for _, key in ipairs({ "Begin", "Middle", "End" }) do thumb[key]:SetAlpha(0) end
+	thumb:ClearAllPoints() -- placed by bar:Update
+	thumb:SetHeight(8)
+	thumb:SetHitRectInsets(-4, -4, -4, -4)
+	local thumbFirst, thumbMiddle, thumbLast = CreatePieces(thumb)
+	local function UpdateThumb()
+		local state = bar.dragging and "-down" or thumb:IsMouseOver() and "-over" or ""
+		SetAtlasTurned(thumbFirst, "minimal-scrollbar-small-thumb-top" .. state)
+		SetAtlasTurned(thumbLast, "minimal-scrollbar-small-thumb-bottom" .. state)
+		SetAtlasTurned(thumbMiddle, "minimal-scrollbar-small-thumb-middle" .. state, math.min(1, math.max(1, thumb:GetWidth() - 16) / 715))
+	end
+	thumb:HookScript("OnEnter", UpdateThumb)
+	thumb:HookScript("OnLeave", UpdateThumb)
+	thumb:HookScript("OnSizeChanged", UpdateThumb)
+	thumb:HookScript("OnMouseDown", function(_, button) bar.dragging = button == "LeftButton"; UpdateThumb() end)
+	thumb:HookScript("OnMouseUp", function() bar.dragging = nil; UpdateThumb() end)
+	thumb:HookScript("OnHide", function() bar.dragging = nil; UpdateThumb() end)
+	UpdateThumb()
+
+	for key, def in pairs({ Back = { "LEFT", "minimal-scrollbar-arrow-top" }, Forward = { "RIGHT", "minimal-scrollbar-arrow-bottom" } }) do
+		local arrow, down = bar[key], false
+		arrow:ClearAllPoints()
+		arrow:SetPoint(def[1])
+		arrow:SetSize(11, 17)
+		arrow.Texture:SetAlpha(0)
+		arrow.Overlay:SetAlpha(0)
+		local texture = arrow:CreateTexture(nil, "ARTWORK")
+		texture:SetAllPoints()
+		local function UpdateArrow()
+			local enabled = arrow:IsEnabled()
+			SetAtlasTurned(texture, def[2] .. (enabled and (down and "-down" or arrow:IsMouseOver() and "-over") or ""))
+			texture:SetDesaturated(not enabled)
+		end
+		for _, script in ipairs({ "OnEnter", "OnLeave", "OnEnable", "OnDisable" }) do arrow:HookScript(script, UpdateArrow) end
+		arrow:HookScript("OnMouseDown", function() down = true; UpdateArrow() end)
+		arrow:HookScript("OnMouseUp", function() down = false; UpdateArrow() end)
+		UpdateArrow()
+	end
+	bar:Update()
+	return bar
 end
 
 -- Highlight of a cell that can be clicked, on top of the row's: a light background and a gold border

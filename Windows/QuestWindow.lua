@@ -128,7 +128,8 @@ local function FillDetails(ctx)
 	if state ~= "done" and state ~= "gone" then
 		local needs = {}
 		for _, need in ipairs(AM.QuestNeeds(ctx, id)) do
-			table.insert(needs, (need.met and "|cff20ff20" or "|cffff4040") .. need.text .. "|r")
+			table.insert(needs, (need.met and "|cff20ff20" or "|cffff4040") .. need.text .. "|r"
+				.. (need.tag and " " .. GREY .. "(" .. need.tag .. ")|r" or ""))
 		end
 		if #needs > 0 then Part("Needs", table.concat(needs, "\n")) end
 	end
@@ -162,7 +163,7 @@ local function CreateQuestWindow()
 	f.info = AM.CreateText(f, "GameFontHighlight", "LEFT")
 	f.info:SetPoint("TOPLEFT", 66, -36)
 
-	local left = CreateFrame("Frame", nil, f, "InsetFrameTemplate")
+	local left = AM.CreateInset(f)
 	left:SetPoint("TOPLEFT", 8, -62)
 	left:SetPoint("BOTTOMLEFT", 8, 8)
 	left:SetWidth(LIST_W)
@@ -170,7 +171,7 @@ local function CreateQuestWindow()
 	f.list:SetPoint("TOPLEFT", 5, -5)
 	f.list:SetPoint("BOTTOMRIGHT", -22, 5)
 
-	local right = CreateFrame("Frame", nil, f, "InsetFrameTemplate")
+	local right = AM.CreateInset(f)
 	right:SetPoint("TOPLEFT", left, "TOPRIGHT", 4, 0)
 	right:SetPoint("BOTTOMRIGHT", -8, 8)
 	local details = CreateFrame("Frame", nil, right)
