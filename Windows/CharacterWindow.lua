@@ -479,10 +479,12 @@ local function UpdateModel(frame, c, gear, preview)
 	local sex = c.sex == 2 and "male" or c.sex == 3 and "female"
 	local sameSex = c.sex == UnitSex("player")
 	-- The generic models of the other characters are an option, off by default
-	if not AM:IsCurrent(c) and not AltMasterDB.settings.genericModels then
+	local off = not AM:IsCurrent(c) and not AltMasterDB.settings.genericModels
+	frame.EnableModels:SetShown(off)
+	if off then
 		if frame.Model then frame.Model:Hide() end
 		frame.ModelInfo:Hide()
-		frame.NoModel:SetText("The 3D model of other characters is turned off.\n\nTo see it, check \"3D model of other characters\" in Settings > Appearance.\n\n"
+		frame.NoModel:SetText("The 3D model of other characters is turned off.\n\nYou can turn it on below, or off again with \"3D model of other characters\" in Settings > Appearance.\n\n"
 			.. "It is a generic model, with the recorded race and gear but not the real face, hair and skin: Blizzard has no addon API to draw those for a character that is not logged in."
 			.. (sex and not sameSex and "\n\nFor the same reason, this one also needs you to be logged in with a " .. sex .. " character." or ""))
 		frame.NoModel:Show()
@@ -602,6 +604,16 @@ local function CreateCharacterWindow()
 			prev = b
 		end
 	end
+	-- Under the message of the models turned off
+	f.EnableModels = AM.CreateButton(items, "Enable 3D Models", 150, function()
+		PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+		AltMasterDB.settings.genericModels = true
+		AM:CharacterWindowRefresh()
+		AM:RefreshUI("settings") -- its checkbox, when that tab is open
+	end)
+	f.EnableModels:SetPoint("TOP", f.NoModel, "BOTTOM", 0, -14)
+	f.EnableModels:Hide()
+
 	Column(LEFT_SLOTS, "TOPLEFT", 24)
 	Column(RIGHT_SLOTS, "TOPRIGHT", -20)
 

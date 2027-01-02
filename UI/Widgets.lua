@@ -1227,7 +1227,7 @@ function AM.CreateSideTab(parent, icon, label, onClick)
 end
 
 -- Mirrors a side tab, drawn for a right edge, so it fits a left edge (or puts it back). The icon
--- itself is not mirrored: it only moves, with its mask, to the middle of the mirrored art.
+-- itself is not mirrored: it only moves to the middle of the mirrored art, and its mask turns.
 function AM.SetSideTabMirrored(tab, mirrored)
 	mirrored = mirrored and true or false
 	if (tab.amMirrored or false) == mirrored then return end
@@ -1245,10 +1245,9 @@ function AM.SetSideTabMirrored(tab, mirrored)
 	local x, y = offsets(tab)
 	tab.GetIconAnchorOffsetsForTabArt = mirrored and function() return -x, y end or offsets
 	tab:InitializeIconAnchoring()
-	if tab.Mask then
-		tab.Mask:ClearAllPoints()
-		tab.Mask:SetPoint("CENTER", mirrored and -2 * x or 0, 0)
-	end
+	-- The mask has the shape of the art, cut corners included. It is the same upside down, so half a
+	-- turn mirrors it.
+	if tab.Mask then tab.Mask:SetRotation(mirrored and math.pi or 0) end
 end
 
 ---------------------------------------------------------------------------
