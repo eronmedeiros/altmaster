@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.6.0 - 2027-01-02
+
+- New **Quests** tab: the class quests and the quests of each dungeon that every character has done, with one row per dungeon and one column per character. Each cell shows how many are done and the total for that character, and a yellow **!** when there is something to do now. It needs the [Questie](https://www.curseforge.com/wow/addons/questie) addon, where the quests are read from. Log in once with each character to record its quests.
+- **Quests tab**: click a cell to see its quests in order, with the state of each one, what it requires, and where it starts and ends. **Show Start on Map** and **Show End on Map** open the world map there.
+- **Quests tab**: options to show only the dungeons with quests to do now, the raids and the Dungeon Set 2 (Tier 0.5) quests. If you do not use Questie, hide the tab with its **Hide This Tab** button or by turning off the **Quests** module in the options.
+- **Character Info window**: new **Enable 3D Models** button, under the message that says the 3D model of other characters is turned off.
+- Fixed the AltMaster window coming in front of the other AltMaster windows that were open (Character Info, Talents...) after the world map, a profession or the Legacy window was opened from it.
+- Fixed the icons of the tabs on the left side (**Tab position**: Left) being cut in the shape of the tabs on the right.
+
 ## 2.5.0 - 2027-01-02
 
 - **Inventory tab**: items and gold you mail to another of your characters show up in its Mail as soon as they are sent, without opening its mailbox. Item tooltips, the Mail column and the reagent totals count them too.
