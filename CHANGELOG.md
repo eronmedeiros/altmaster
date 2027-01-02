@@ -1,11 +1,17 @@
 # Changelog
 
-## Unreleased
+## 2.5.0 - 2027-01-02
 
 - **Inventory tab**: items and gold you mail to another of your characters show up in its Mail as soon as they are sent, without opening its mailbox. Item tooltips, the Mail column and the reagent totals count them too.
 - **Inventory tab**: **All Alts** also lists the gold waiting in the mail (transfers, auction house sales, refunded bids), with who it is for, the subject and the sender. Search for "gold" to see only it.
 - **Inventory and Guild Bank tabs**: the **List** checkbox is now **View as List**, and **All Alts** / **All Guilds** is next to it.
+- New **Maximize** button in the AltMaster window, next to the close button, like the one on the world map: the window fills the screen. The same button puts it back at its previous size and position.
+- The default width of the AltMaster window is now the smallest one that shows every text of the Characters tab whole, up to 90% of the screen. It follows the columns shown. If you resized the window before, use **Reset window size and position** in the options to get it.
 - **Characters tab**: new columns **Experience**, **Rested** and **Full in**, the same as in the Rest & Buffs tab. They are hidden by default: turn them on in Settings > Characters > Columns shown.
+- **Characters tab**: the column titles have the same height as in the Rest & Buffs tab.
+- **Characters tab**: clicking a Respec cost no longer opens the Talents or Legacy window; click the Talents or Legacy cell for that.
+- Fixed some texts of a row changing color slightly while the mouse was over a cell that can be clicked (Talents, Legacy, Location...).
+- **Characters**, **Rest & Buffs** and **Professions** tabs: the cells that can be clicked have a gold border under the mouse. So do the characters' names in Characters and Rest & Buffs, where a click opens the Character Info window.
 - **Characters tab**: clicking the titles of the Talents, Legacy and Respec columns no longer sorts the list.
 
 ## 2.4.1 - 2027-01-01

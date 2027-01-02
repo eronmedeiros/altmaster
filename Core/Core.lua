@@ -101,6 +101,7 @@ local DEFAULTS = {
 		genericModels = false,       -- Character Info window: generic 3D model of the characters not logged in
 		charIcon = "class",          -- icon of the characters in the tabs: "class", "race" or "spec"
 		escClosesKind = true,        -- ESC closes every AltMaster window of the same kind as the one in front
+		mainMaximized = false,       -- main window: fills the screen (button next to the close one)
 		lockWindow = false,          -- main window: locked where the player left it (no moving, no resizing)
 		tooltipOwners = true,        -- item tooltips: count on each alt
 		restIcon = 1243,             -- Rest & Buffs tab: its icon is this spell's (Power Word: Fortitude)
@@ -243,7 +244,7 @@ AM:On("ADDON_LOADED", function(_, name)
 	end
 	-- Experience, Rested and Full in were columns of the Characters tab (before 2.2.0): a sort order
 	-- chosen by one of them goes with them to the Rest & Buffs tab. Not once the Characters tab has them
-	-- again (characterColumns.xp, after 2.4.1): then the order belongs there.
+	-- again (characterColumns.xp, since 2.5.0): then the order belongs there.
 	local columns = settings and settings.columns
 	local old = columns and columns.characters
 	if old and not (settings.characterColumns and settings.characterColumns.xp ~= nil)

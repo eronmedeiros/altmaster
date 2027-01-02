@@ -190,7 +190,7 @@ AM.OPTION_PAGES = {
 		{ kind = "button", text = "Open AltMaster", inWindow = false, func = function() AM:Open() end,
 			tooltip = "Opens the AltMaster window." },
 		{ kind = "button", text = "Reset window size and position", func = function() AM:ResetWindowSize() end,
-			tooltip = "Puts every AltMaster window back at its default scale (100%). The AltMaster window also gets back its default size (70% of the screen) and position (top left, where the game opens its own windows, like the Character window); the other windows go back to the center of the screen." },
+			tooltip = "Puts every AltMaster window back at its default scale (100%). The AltMaster window also gets back its default size (wide enough for every text of the Characters tab, up to 90% of the screen) and position (top left, where the game opens its own windows, like the Character window); the other windows go back to the center of the screen." },
 		{ kind = "header", label = "Modules" },
 		{ kind = "checkbox", tbl = Modules, key = "general", module = "general", default = true, label = "General (Characters, Rest & Buffs tabs)",
 			tooltip = "Characters tab: gold, location, mail, talents, Legacy and transmog. Rest & Buffs tab: XP, rested XP and active buffs. Also the characters' faces on the world map." .. OFF_NOTE,

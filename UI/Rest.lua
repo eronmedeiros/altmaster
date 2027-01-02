@@ -41,9 +41,7 @@ local function CreateCell(row)
 	b.text = AM.CreateText(b, "GameFontHighlight", "CENTER")
 	b.text:SetPoint("LEFT")
 	b.text:SetPoint("RIGHT")
-	local hl = b:CreateTexture(nil, "HIGHLIGHT")
-	hl:SetAllPoints()
-	hl:SetColorTexture(1, 1, 1, 0.08)
+	AM.AddCellHighlight(b)
 	b:SetScript("OnClick", OpenBuffs)
 	b:SetScript("OnLeave", GameTooltip_Hide)
 	return b
@@ -133,7 +131,7 @@ end
 local xpCol, restedCol, fullInCol = AM.RestColumns(ShowXP, ShowXP, ShowXP) -- UI/Characters.lua
 local COLS = {
 	{ key = "name", label = "Character", width = 135, value = function(e) return e.char.name end,
-		create = AM.CreateNameCell,
+		create = AM.CreateClickNameCell,
 		layout = AM.LayoutNameCell, measure = AM.MeasureNameCell },
 	{ key = "level", label = "Lvl", width = 34, minWidth = 28, justify = "CENTER", descFirst = true,
 		value = function(e) return e.char.level end },
@@ -263,7 +261,7 @@ local function Refresh(panel)
 		end
 		table.insert(entries, entry)
 	end
-	panel.table:SetIconTitles(false, next(owned) and Option("worldBuffs") and 28 or 20)
+	panel.table:SetIconTitles(false, AM.CHAR_HEADER_HEIGHT)
 	panel.table:SetData(entries)
 	panel.hint:SetText((next(owned) or not Option("worldBuffs"))
 		and "Buff times stand still while a character is logged out. Orange = outside a rested area (4x slower). Click a character for all its buffs."

@@ -26,9 +26,7 @@ local function CreateLegacyCell(row)
 	b:SetHeight(22)
 	b.text = AM.CreateText(b, "GameFontHighlight", "CENTER")
 	b.text:SetAllPoints()
-	local hl = b:CreateTexture(nil, "HIGHLIGHT")
-	hl:SetAllPoints()
-	hl:SetColorTexture(1, 1, 1, 0.08)
+	AM.AddCellHighlight(b)
 	-- Green background when Legacy Points are waiting to be spent
 	b.flag = b:CreateTexture(nil, "BACKGROUND")
 	b.flag:SetAllPoints()
@@ -86,20 +84,11 @@ local function CreateTalentCell(row)
 	b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 	b.text = AM.CreateText(b, "GameFontHighlight", "LEFT")
 	b.text:SetPoint("RIGHT")
-	local hl = b:CreateTexture(nil, "HIGHLIGHT")
-	hl:SetAllPoints(b.icon)
-	hl:SetTexture("Interface\\Buttons\\ButtonHilight-Square")
-	hl:SetBlendMode("ADD")
-	-- Without the icon, the whole cell lights up, like the Legacy one
-	local cellLight = b:CreateTexture(nil, "HIGHLIGHT")
-	cellLight:SetAllPoints()
-	cellLight:SetColorTexture(1, 1, 1, 0.08)
+	AM.AddCellHighlight(b)
 	function b:SetChar(c)
 		self.char = c
 		local shown = AltMasterDB.settings.talentIcon -- option
 		self.icon:SetShown(shown)
-		hl:SetShown(shown)
-		cellLight:SetShown(not shown)
 		self.text:SetPoint("LEFT", shown and 22 or 0, 0)
 		self.text:SetJustifyH(shown and "LEFT" or "CENTER")
 		local summary, best = AM.TalentSummary(c)
@@ -134,23 +123,20 @@ local function CreateTalentCell(row)
 	return b
 end
 
--- Respec cell: gold the next respec costs ("~" = estimate); click opens the window it belongs to
-local function RespecColumn(kind, title, open)
+-- Respec cell: gold the next respec costs ("~" = estimate), with a tooltip. A click on it is a click on
+-- the row.
+local function RespecColumn(kind, title)
 	return { key = kind .. "Respec", label = "Respec", title = title, width = 58, minWidth = 40, justify = "CENTER",
 		shown = function() return Option(kind)() and Option("respec")() end,
 		create = function(row)
-			local b = CreateFrame("Button", nil, row)
+			local b = CreateFrame("Frame", nil, row)
 			b:SetHeight(22)
 			b.text = AM.CreateText(b, "GameFontHighlight", "CENTER")
 			b.text:SetAllPoints()
-			local hl = b:CreateTexture(nil, "HIGHLIGHT")
-			hl:SetAllPoints()
-			hl:SetColorTexture(1, 1, 1, 0.08)
 			function b:SetChar(c)
 				self.char = c
 				self.text:SetText(AM.RespecText(c, kind) or "|cff808080-|r")
 			end
-			b:SetScript("OnClick", function(self) open(self.char) end)
 			b:SetScript("OnEnter", function(self)
 				GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 				GameTooltip:AddLine(title)
@@ -158,6 +144,7 @@ local function RespecColumn(kind, title, open)
 				GameTooltip:Show()
 			end)
 			b:SetScript("OnLeave", GameTooltip_Hide)
+			b:SetMouseClickEnabled(false) -- after the scripts, which turn the mouse on
 			AM.KeepRowHighlight(row, b)
 			return b
 		end,
@@ -206,9 +193,7 @@ end
 -- Location cell: the place and, under it, its zone; click opens the world map where the character was last seen
 local function CreateLocationCell(row)
 	local b = AM.CreateNameCell(row, "Button")
-	local hl = b:CreateTexture(nil, "HIGHLIGHT")
-	hl:SetAllPoints()
-	hl:SetColorTexture(1, 1, 1, 0.08)
+	AM.AddCellHighlight(b)
 	function b:SetChar(c, resting)
 		self.char = c
 		local place, zone = LocationLines(c)
@@ -286,7 +271,7 @@ local xpCol, restedCol, fullInCol = AM.RestColumns(Option("xp"), Option("rested"
 local COLS = {
 	{ key = "name", label = "Character", width = 135, value = function(e) return e.char.name end,
 		-- Name, with the guild and rank underneath (UI/Widgets.lua)
-		create = AM.CreateNameCell,
+		create = AM.CreateClickNameCell,
 		layout = AM.LayoutNameCell, measure = AM.MeasureNameCell },
 	{ key = "level", label = "Lvl", width = 34, minWidth = 28, justify = "CENTER", descFirst = true,
 		value = function(e) return e.char.level end },
@@ -314,12 +299,12 @@ local COLS = {
 		create = CreateTalentCell,
 		measure = function(cell) return cell.text:GetUnboundedStringWidth() + (cell.icon:IsShown() and 22 or 0) end,
 		layout = function(cell, width) cell:SetWidth(math.max(20, width - 6)) end },
-	RespecColumn("talents", "Talent respec cost", function(c) AM:ShowTalentWindow(c) end),
+	RespecColumn("talents", "Talent respec cost"),
 	-- Legacy: points spent per tree ("12/5/0") and points waiting to be spent; click opens the Legacy window
 	{ key = "legacy", label = "Legacy", shown = Option("legacy"), width = 90, minWidth = 50, justify = "CENTER",
 		create = CreateLegacyCell,
 		layout = function(cell, width) cell:SetWidth(math.max(20, width - 6)) end },
-	RespecColumn("legacy", "Legacy respec cost", function(c) AM:ShowLegacyWindow(c) end),
+	RespecColumn("legacy", "Legacy respec cost"),
 	-- Read-only: recorded by the character itself (transmog NPC)
 	{ key = "transmog", label = "Transmog", shown = Option("transmog"), width = 78, minWidth = 40, justify = "CENTER", descFirst = true,
 		value = function(e)
@@ -471,6 +456,7 @@ local function Create(panel)
 		initRow = InitRow,
 		fillRow = FillRow,
 	})
+	panel.table:SetIconTitles(false, AM.CHAR_HEADER_HEIGHT) -- the same height as in Rest & Buffs
 	panel.table.header:SetPoint("TOPLEFT", 0, 0)
 	panel.table.header:SetPoint("TOPRIGHT", -20, 0)
 	panel.table.list:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -20, 18)
@@ -480,12 +466,26 @@ local function Create(panel)
 	hint:SetText("Click a column title to sort, drag its edge to resize, right-click the titles to reset. Click a location to see it on the world map.")
 end
 
-local function Refresh(panel)
+local function FillTable(panel)
 	local entries = {}
 	for _, c in ipairs(AM:IterateChars()) do
 		table.insert(entries, { char = c, rest = AM:GetRestInfo(c) })
 	end
 	panel.table:SetData(entries)
+end
+
+local function Refresh(panel)
+	FillTable(panel)
+	AM:GrowMainWindow(panel.table:NeededWidth()) -- a longer text or one more column
+end
+
+-- Width this tab's table needs to show every text whole, also while another tab is open; nil before
+-- the tab is created. Sets the default width of the window (UI/Main.lua).
+function AM:CharactersTableWidth()
+	local panel = self.panels.characters.frame
+	if not panel or not panel.table then return nil end
+	FillTable(panel)
+	return panel.table:NeededWidth()
 end
 
 AM:RegisterPanel({ key = "characters", label = "Characters", icon = "Interface\\Icons\\Achievement_GuildPerk_EverybodysFriend",

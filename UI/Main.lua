@@ -203,20 +203,33 @@ function AM:ShowPanel(key)
 end
 
 -- Window size and position.
--- Default size: 70% of the screen's width and height. Smallest size: the texts of every tab must fit.
+-- Default width: the smallest one that shows every text of the Characters tab whole, up to 90% of the
+-- screen with the tabs. Default height: 70% of the screen.
+-- Smallest size: the texts of every tab must fit.
 -- Default position: where the game opens its own windows (Character, Friends, Spellbook): the
 -- top left corner of the screen, at UIParent's LEFT_OFFSET / TOP_OFFSET.
 -- The size and the position are saved when the player changes them, unless the window is locked.
-local SCREEN_FRACTION = 0.7
+local MAX_WIDTH_FRACTION, HEIGHT_FRACTION = 0.9, 0.7
+local TABLE_MARGINS = 48 -- from the window's edges to the Characters tab's table: inner frame, page and scroll bar
 local MIN_W, MIN_H = 960, 420
 
-local function Locked()
-	return AltMasterDB.settings.lockWindow
+local function Maximized()
+	return AltMasterDB.settings.mainMaximized
 end
 
-local function DefaultSize(f)
+-- Whether the window cannot be moved or resized: locked by the player, or filling the screen
+local function Fixed()
+	return AltMasterDB.settings.lockWindow or Maximized()
+end
+
+-- tableWidth (optional): what the Characters tab's table needs, when it is already known
+local function DefaultSize(f, tableWidth)
 	local scale = f:GetScale()
-	return UIParent:GetWidth() * SCREEN_FRACTION / scale, UIParent:GetHeight() * SCREEN_FRACTION / scale
+	local room = f.tabRoom or { left = 0, right = 0 }
+	local largest = UIParent:GetWidth() * MAX_WIDTH_FRACTION / scale - room.left - room.right
+	tableWidth = tableWidth or AM:CharactersTableWidth()
+	local width = tableWidth and math.ceil(tableWidth) + TABLE_MARGINS or MIN_W
+	return math.min(largest, width), UIParent:GetHeight() * HEIGHT_FRACTION / scale
 end
 
 local function SaveSize(f)
@@ -242,6 +255,13 @@ function AM:ApplyMainLayout()
 	local room = f.tabRoom or { left = 0, right = 0, bottom = 0 }
 	local screenW = UIParent:GetWidth() / scale - room.left - room.right
 	local screenH = UIParent:GetHeight() / scale - room.bottom
+	if Maximized() then
+		-- The whole screen, less the tabs. The size and position saved are kept for when it is restored.
+		f:SetSize(math.max(MIN_W, screenW), math.max(MIN_H, screenH))
+		f:ClearAllPoints()
+		f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", room.left, 0)
+		return
+	end
 	f:SetSize(math.max(MIN_W, math.min(screenW, s.mainWidth or width)), math.max(MIN_H, math.min(screenH, s.mainHeight or height)))
 	f:ClearAllPoints()
 	if s.mainLeft and s.mainTop then
@@ -253,11 +273,21 @@ function AM:ApplyMainLayout()
 	end
 end
 
+-- The Characters tab needs more room than the window has: a window in its default size grows. It only
+-- shrinks back the next time it opens, to not move under the mouse.
+function AM:GrowMainWindow(tableWidth)
+	local f = self.frame
+	if not f or Maximized() or AltMasterDB.settings.mainWidth or (f.ResizeGrip and f.ResizeGrip.sizing) then return end
+	local width = DefaultSize(f, tableWidth)
+	if width > f:GetWidth() + 0.5 then self:ApplyMainLayout() end
+end
+
 -- Restores every window's default scale (100%) and position, and the main window's default
 -- size (Options page)
 function AM:ResetWindowSize()
 	local s = AltMasterDB.settings
 	s.mainWidth, s.mainHeight, s.mainLeft, s.mainTop = nil, nil, nil, nil
+	s.mainMaximized = false
 	for key in pairs(s.scales) do s.scales[key] = 1 end
 	for _, f in ipairs(AM.windows) do
 		f:SetScale(1)
@@ -267,7 +297,7 @@ function AM:ResetWindowSize()
 		end
 	end
 	if self.frame then
-		self:ApplyMainLayout()
+		self:UpdateMaximized()
 		self:RefreshUI()
 	end
 	if self.RefreshSettingsPage then self:RefreshSettingsPage() end
@@ -276,13 +306,54 @@ end
 -- Lock (Options page): a locked window cannot be moved or resized
 function AM:ApplyWindowLock()
 	local f = self.frame
-	if f and f.ResizeGrip then f.ResizeGrip:SetShown(not Locked()) end
+	if f and f.ResizeGrip then f.ResizeGrip:SetShown(not Fixed()) end
+end
+
+-- Applies settings.mainMaximized: size, resize grip and which of the two buttons is shown
+function AM:UpdateMaximized()
+	local f = self.frame
+	if not f then return end
+	self:ApplyMainLayout()
+	self:ApplyWindowLock()
+	local button = f.MaximizeMinimizeFrame
+	if Maximized() then button:Maximize(nil, true) else button:Minimize(nil, true) end -- true: only the look
+end
+
+-- The world map's maximize and restore buttons, next to the close button
+local function CreateMaximizeButton(f)
+	local button = CreateFrame("Frame", nil, f, "MaximizeMinimizeButtonFrameTemplate")
+	button:SetPoint("RIGHT", f.CloseButton, "LEFT", 0, 0)
+	f.MaximizeMinimizeFrame = button
+	local function OnClick(maximized)
+		return function()
+			GameTooltip:Hide()
+			AltMasterDB.settings.mainMaximized = maximized
+			AM:UpdateMaximized()
+		end
+	end
+	button:SetOnMaximizedCallback(OnClick(true))
+	button:SetOnMinimizedCallback(OnClick(false))
+	for key, text in pairs({ MaximizeButton = "Maximize", MinimizeButton = "Restore size" }) do
+		button[key]:SetScript("OnEnter", function(self)
+			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+			GameTooltip:AddLine(text)
+			GameTooltip:Show()
+		end)
+		button[key]:SetScript("OnLeave", GameTooltip_Hide)
+	end
+end
+
+-- The screen or the game's UI scale changed: a maximized window still fills it
+for _, event in ipairs({ "DISPLAY_SIZE_CHANGED", "UI_SCALE_CHANGED" }) do
+	AM:On(event, function()
+		if AM.frame and Maximized() then C_Timer.After(0, function() AM:ApplyMainLayout() end) end
+	end)
 end
 
 -- Resize grip in the bottom right corner (drag to change the window size)
 local function CreateResizeGrip(f)
 	f:SetResizable(true)
-	f:SetResizeBounds(MIN_W, MIN_H, 4000, 3000)
+	f:SetResizeBounds(MIN_W, MIN_H, 10000, 10000)
 
 	local grip = CreateFrame("Button", nil, f)
 	grip:SetSize(16, 16)
@@ -310,7 +381,7 @@ local function CreateResizeGrip(f)
 		AM:RefreshUI()
 	end
 	grip:SetScript("OnMouseDown", function(_, button)
-		if button ~= "LeftButton" or Locked() then return end
+		if button ~= "LeftButton" or Fixed() then return end
 		local left, top = f:GetLeft(), f:GetTop()
 		if not left or not top then return end
 		-- Keep the top left corner in place: only the right and bottom edges move
@@ -385,15 +456,15 @@ function AM:CreateMainFrame()
 	f:SetDontSavePosition(true) -- AltMaster saves it, not the game's layout cache
 	self:ApplyMainLayout()
 	CreateResizeGrip(f)
-	self:ApplyWindowLock()
+	CreateMaximizeButton(f)
 
-	-- Drag the title area to move the window (not while it is locked)
+	-- Drag the title area to move the window (not while it is locked or maximized)
 	f:SetScript("OnDragStart", function(self)
-		if not Locked() then self:StartMoving() end
+		if not Fixed() then self:StartMoving() end
 	end)
 	f:SetScript("OnDragStop", function(self)
 		self:StopMovingOrSizing()
-		if not Locked() then SavePosition(self) end
+		if not Fixed() then SavePosition(self) end
 	end)
 
 	f.subtitle = AM.CreateText(f, "GameFontNormal", "RIGHT", 480)
@@ -408,6 +479,7 @@ function AM:CreateMainFrame()
 	f:SetScript("OnShow", function()
 		PlaySound(SOUNDKIT.IG_CHARACTER_INFO_OPEN)
 		f:Raise() -- in front of a game window that is already open
+		if Maximized() or not AltMasterDB.settings.mainWidth then AM:ApplyMainLayout() end -- the texts may have changed
 		AM:RefreshUI()
 		f.ticker = C_Timer.NewTicker(30, function() AM:RefreshUI("characters"); AM:RefreshUI("rest") end)
 	end)
@@ -420,7 +492,7 @@ function AM:CreateMainFrame()
 
 	SelectTab(FirstEnabledTab())
 	self:UpdateTabs()
-	self:ApplyMainLayout() -- again, now that the room the tabs take is known
+	self:UpdateMaximized() -- the layout again, now that the room the tabs take is known
 	return f
 end
 
