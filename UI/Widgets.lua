@@ -148,10 +148,10 @@ function AM.CreateScrollList(parent, rowHeight, initRow, fillRow, heightOf)
 			row.stripe = row:CreateTexture(nil, "BACKGROUND")
 			row.stripe:SetAllPoints()
 			row.stripe:SetColorTexture(1, 1, 1, 0.04)
-			row.highlight = row:CreateTexture(nil, "HIGHLIGHT")
+			-- The button's own highlight texture, so LockHighlight keeps it on (AM.KeepRowHighlight)
+			row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+			row.highlight = row:GetHighlightTexture()
 			row.highlight:SetAllPoints()
-			row.highlight:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
-			row.highlight:SetBlendMode("ADD")
 			row.highlight:SetAlpha(0.5)
 			row.selected = row:CreateTexture(nil, "BORDER")
 			row.selected:SetAllPoints()
@@ -180,19 +180,29 @@ function AM.CreateScrollList(parent, rowHeight, initRow, fillRow, heightOf)
 	return box, bar
 end
 
--- The game turns a row's highlight off while the mouse is over a cell that is a button of its own:
--- a copy of it is shown meanwhile. Call it after the cell's OnEnter and OnLeave are set.
-function AM.KeepRowHighlight(row, cell)
-	if not row.cellHover then
-		row.cellHover = row:CreateTexture(nil, "OVERLAY", nil, 7)
-		row.cellHover:SetAllPoints()
-		row.cellHover:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
-		row.cellHover:SetBlendMode("ADD")
-		row.cellHover:SetAlpha(0.5)
-		row.cellHover:Hide()
+-- Highlight of a cell that can be clicked, on top of the row's: a light background and a gold border
+function AM.AddCellHighlight(cell)
+	local light = cell:CreateTexture(nil, "HIGHLIGHT")
+	-- A little wider than the cell, in the space between two columns: the border does not touch the text
+	light:SetPoint("TOPLEFT", -2, 0)
+	light:SetPoint("BOTTOMRIGHT", 2, 0)
+	light:SetColorTexture(1, 0.82, 0, 0.12)
+	for _, side in ipairs({ { "TOPLEFT", "TOPRIGHT", "SetHeight" }, { "BOTTOMLEFT", "BOTTOMRIGHT", "SetHeight" },
+		{ "TOPLEFT", "BOTTOMLEFT", "SetWidth" }, { "TOPRIGHT", "BOTTOMRIGHT", "SetWidth" } }) do
+		local line = cell:CreateTexture(nil, "HIGHLIGHT", nil, 1)
+		line:SetColorTexture(1, 0.82, 0, 0.8)
+		line:SetPoint(side[1], light)
+		line:SetPoint(side[2], light)
+		PixelUtil[side[3]](line, 1, 1) -- at least one pixel, whatever the window's scale
 	end
-	cell:HookScript("OnEnter", function() row.cellHover:Show() end)
-	cell:HookScript("OnLeave", function() row.cellHover:Hide() end)
+end
+
+-- The game turns a row's highlight off while the mouse is over a cell that takes the mouse itself: it
+-- is locked on meanwhile. (Not a copy of it in another layer: the highlight is drawn over the row's
+-- texts, and they would change color.) Call it after the cell's OnEnter and OnLeave are set.
+function AM.KeepRowHighlight(row, cell)
+	cell:HookScript("OnEnter", function() row:LockHighlight() end)
+	cell:HookScript("OnLeave", function() row:UnlockHighlight() end)
 end
 
 ---------------------------------------------------------------------------
@@ -216,7 +226,7 @@ end
 --   rowHeight = 24,
 --   columns = {
 --     { key =, label =, width =, minWidth =, justify =, font =,   -- width: until the texts are measured
---       value = function(entry) end,  -- sort value (number or string); nil sorts last
+--       value = function(entry) end,  -- sort value (number or string); nil sorts last. Without it, the title does not sort
 --       descFirst = true,             -- first click sorts high to low
 --       create = function(row) return region end,     -- custom cell (default: text)
 --       layout = function(region, width) end,         -- custom cell width handling
@@ -334,7 +344,10 @@ function AM.CreateTable(parent, def)
 
 	function t:SortState()
 		local saved = Saved()
-		if saved.sort then return saved.sort, saved.desc and true or false end
+		for _, col in ipairs(cols) do
+			-- Not by a column that can no longer be sorted
+			if col.key == saved.sort and col.value then return saved.sort, saved.desc and true or false end
+		end
 		-- The default column, in the direction its first click gives
 		local key = AltMasterDB.settings.defaultSort[def.id]
 		for _, col in ipairs(cols) do
@@ -569,6 +582,16 @@ function AM.CreateTable(parent, def)
 		return changed
 	end
 
+	-- Width the table needs to show every text whole (columns the player dragged keep their width)
+	function t:NeededWidth()
+		local manual = Saved().manual
+		local total = xOffset
+		for _, col in ipairs(visible) do
+			total = total + (manual[col.key] and math.max(MinWidth(col), manual[col.key]) or Natural(col))
+		end
+		return total
+	end
+
 	-- Positions header buttons and visible rows from the current widths
 	function t:Relayout()
 		self.version = self.version + 1
@@ -751,7 +774,7 @@ function AM.CreateItemButton(parent, size, framed)
 		else
 			self.border:Hide()
 		end
-		self.count:SetText((item.n and item.n > 1) and item.n or "")
+		self.count:SetText(item.countText or (item.n and item.n > 1) and item.n or "")
 		-- Auctions that are over (sold, or past their end) are shown in grey
 		local endsBy = item.auctionID and AM.AuctionEndsBy(item)
 		self.icon:SetDesaturated((item.ahSold or (endsBy and endsBy < time())) and true or false)
@@ -762,6 +785,11 @@ function AM.CreateItemButton(parent, size, framed)
 		if not self.item then return end
 		local item = self.item
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		if item.tooltip then -- not an item: gold in the mail (UI/Inventory.lua)
+			item.tooltip(item)
+			GameTooltip:Show()
+			return
+		end
 		if item.link then
 			GameTooltip:SetHyperlink(item.link)
 		elseif item.id and item.id > 0 then
@@ -1026,6 +1054,7 @@ end
 -- (Characters and Professions tabs, which use AM.CHAR_ROW_HEIGHT rows)
 ---------------------------------------------------------------------------
 AM.CHAR_ROW_HEIGHT = 36
+AM.CHAR_HEADER_HEIGHT = 28 -- titles of the Characters and Rest & Buffs tabs: room for the icons of the world buffs
 
 -- frameType (optional): "Button" for a cell that can be clicked
 function AM.CreateNameCell(row, frameType)
@@ -1035,6 +1064,22 @@ function AM.CreateNameCell(row, frameType)
 	f.guild = AM.CreateText(f, "GameFontDisable", "LEFT")
 	f.guild:SetPoint("TOPLEFT", f.name, "BOTTOMLEFT", 0, -2)
 	f.guild:SetPoint("RIGHT", f, "RIGHT")
+	return f
+end
+
+-- The same, in a table whose rows open the character's window: with the highlight of the cells that
+-- can be clicked. The click and the tooltip are still the row's.
+function AM.CreateClickNameCell(row)
+	local f = AM.CreateNameCell(row)
+	AM.AddCellHighlight(f)
+	for _, script in ipairs({ "OnEnter", "OnLeave" }) do
+		f:SetScript(script, function()
+			local run = row:GetScript(script)
+			if run then run(row) end
+		end)
+	end
+	f:SetMouseClickEnabled(false) -- after the scripts, which turn the mouse on
+	AM.KeepRowHighlight(row, f)
 	return f
 end
 

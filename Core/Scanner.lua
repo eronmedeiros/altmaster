@@ -571,9 +571,44 @@ function AM:ScanMail()
 	c.mailHidden = math.max(0, (numTotal or numShown) - numShown) -- mails beyond the 50 the server shows
 	c.mailExpires = soonest
 	c.mailScanned = now
+	c.mailAdded = nil
 	self:ReconcileAuctions(c, headers)
 	self:InvalidateItemIndex()
 	self:RefreshUI("inventory")
+end
+
+-- Adds a letter just sent by the logged-in character to the mailbox of another one (c), without
+-- waiting for c to open it. The next ScanMail of c replaces everything with what is really there.
+-- letter: like the ones in c.mailByLetter. c.mailAdded = letters added since the last ScanMail.
+function AM:AddSentLetter(c, letter)
+	-- Mailboxes recorded before mailByLetter existed stay without it until the next ScanMail
+	if c.mailByLetter or not c.mailScanned then
+		c.mailByLetter = c.mailByLetter or {}
+		table.insert(c.mailByLetter, letter)
+	end
+	c.mail = c.mail or {}
+	for _, item in ipairs(letter.items) do
+		local entry
+		for _, other in ipairs(c.mail) do
+			if (other.link or other.id) == (item.link or item.id) then entry = other; break end
+		end
+		if entry then
+			entry.n = (entry.n or 1) + item.n
+			if not entry.exp or item.exp < entry.exp then
+				entry.exp, entry.sender, entry.cod = item.exp, item.sender, item.cod
+			end
+		else
+			entry = {}
+			for k, v in pairs(item) do entry[k] = v end -- a copy: its count is the sum of every letter
+			table.insert(c.mail, entry)
+		end
+	end
+	c.mailMoney = (c.mailMoney or 0) + (letter.money or 0)
+	c.mailLetters = (c.mailLetters or 0) + 1
+	c.mailAdded = (c.mailAdded or 0) + 1
+	if not c.mailExpires or letter.exp < c.mailExpires then c.mailExpires = letter.exp end
+	self:InvalidateItemIndex()
+	self:RefreshUI()
 end
 
 ---------------------------------------------------------------------------
