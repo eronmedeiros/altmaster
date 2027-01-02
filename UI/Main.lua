@@ -584,6 +584,15 @@ local function PutInFront(f)
 	f:Raise()
 end
 
+-- For a game window opened from AltMaster, or that is not opened as a panel. key: see SetGameWindowAbove;
+-- who calls this also has to take it away when the window closes.
+function AM.GameWindowInFront(key, f)
+	AM.SetGameWindowAbove(key, true)
+	if not (f and f:IsShown()) then return end
+	PutInFront(f)
+	AM.SetWindowInUse(f) -- UI/Escape.lua
+end
+
 -- Every window the game opens as a panel: character, talents and spellbook, friends, world map...
 local watched = {}
 local function Opened(f)
@@ -597,9 +606,7 @@ local function Opened(f)
 			end)
 		end)
 	end
-	AM.SetGameWindowAbove(f, true)
-	PutInFront(f)
-	AM.SetWindowInUse(f) -- UI/Escape.lua
+	AM.GameWindowInFront(f, f)
 end
 hooksecurefunc("ShowUIPanel", Opened)
 hooksecurefunc("ToggleFrame", Opened) -- Legacy, guild...

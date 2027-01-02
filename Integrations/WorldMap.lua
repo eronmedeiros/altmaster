@@ -203,9 +203,7 @@ function AM:ShowOnMap(c)
 	OpenWorldMap(p.mapID)
 	if not WorldMapFrame:IsShown() then focus = nil return end
 	self:RefreshWorldMapPins() -- the map may already have been open on this zone
-	AM.SetGameWindowAbove("map", true)
-	if self.frame then self.frame:Raise() end
-	WorldMapFrame:Raise()
+	AM.GameWindowInFront("map", WorldMapFrame)
 end
 
 -- Opens the world map on a place (x, y: 0 to 100), with the game's own map pin there when it allows one
@@ -220,9 +218,7 @@ function AM:ShowPlaceOnMap(mapID, x, y)
 	end
 	OpenWorldMap(mapID)
 	if not WorldMapFrame:IsShown() then return end
-	AM.SetGameWindowAbove("map", true)
-	if self.frame then self.frame:Raise() end
-	WorldMapFrame:Raise()
+	AM.GameWindowInFront("map", WorldMapFrame)
 end
 
 -- The map button and the faces belong to the General module
@@ -337,10 +333,9 @@ local function Setup()
 	WorldMapFrame:AddDataProvider(provider)
 	button = CreateButton()
 	WorldMapFrame:HookScript("OnHide", function()
-		if not focus then return end
 		focus = nil
 		C_Timer.After(0, function()
-			if not focus then AM.SetGameWindowAbove("map", false) end
+			if not WorldMapFrame:IsShown() then AM.SetGameWindowAbove("map", false) end
 		end)
 	end)
 	AM:UpdateWorldMap()

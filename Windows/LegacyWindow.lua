@@ -301,9 +301,7 @@ local function ShowGameWindow()
 			end)
 		end)
 	end
-	AM.SetGameWindowAbove("legacy", true)
-	if AM.frame then AM.frame:Raise() end
-	f:Raise()
+	AM.GameWindowInFront("legacy", f)
 	return true
 end
 

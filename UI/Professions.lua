@@ -131,18 +131,13 @@ end
 -- frame). Only AltMaster's own window changes layer here:
 --   * while the game's profession window is open, AltMaster drops from HIGH to MEDIUM and
 --     is raised to the top of MEDIUM (still above the action bars), then the game's window
---     is raised above it (Raise keeps its children's layers intact);
+--     is raised above it (Raise keeps its children's layers intact). In combat, when the game's
+--     window cannot be raised, AltMaster's go to the back instead;
 --   * when it closes, AltMaster goes back to HIGH.
 
 AM:On("TRADE_SKILL_SHOW", function()
 	C_Timer.After(0, function()
-		AM.SetGameWindowAbove("profession", true)
-		local main = AM.frame
-		if main and main:IsShown() then main:Raise() end
-		local f = ProfessionsFrame
-		if f and f:IsShown() and not (InCombatLockdown() and f:IsProtected()) then
-			f:Raise()
-		end
+		AM.GameWindowInFront("profession", ProfessionsFrame)
 	end)
 end)
 
