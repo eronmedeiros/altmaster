@@ -43,9 +43,17 @@ local MAIL_WARN_SECONDS = 3 * 86400 -- mail expiring sooner than this is shown i
 
 -- "Mail 5" in white, or red when some mail is about to expire
 local function MailBadge(c)
-	if not c.mailScanned or (c.mailLetters or 0) == 0 then return "" end
+	if (c.mailLetters or 0) == 0 then return "" end
 	local color = c.mailExpires and AM.MailExpiryColor(c.mailExpires - time()) or "|cffffffff"
 	return string.format("  %s%s%d|r", MAIL_ICON, color, c.mailLetters)
+end
+
+-- When the mailbox was recorded, and the letters your characters sent to it after that
+local function MailSeen(c)
+	if not c.mailScanned then return "|cffff8040only letters from your characters: mailbox not opened yet|r" end
+	local text = "seen " .. AM.FormatAgo(c.mailScanned)
+	if (c.mailAdded or 0) > 0 then text = text .. string.format("  ·  %d sent by your characters since", c.mailAdded) end
+	return text
 end
 
 -- hidden: the locations turned off in the Filter menu
@@ -284,6 +292,10 @@ local function ResultFillRow(row, r)
 	row.name:SetText(item.link or item.name or "?")
 	row.owner:SetText(r.char and AM.ColoredName(r.char) or "")
 	row.where:SetPoint("LEFT", row, "LEFT", r.char and 445 or 290, 0)
+	if r.letters then -- gold in a letter
+		row.where:SetText(SOURCE_LABEL.mail .. (r.sender and ("  ·  " .. r.sender) or ""))
+		return
+	end
 	row.where:SetText((item.n or 1) .. "x  ·  " .. SOURCE_LABEL[r.source])
 end
 
@@ -372,7 +384,7 @@ local function SectionDetail(c, src, count)
 		if not c.auctionsScanned then return "|cffff8040not recorded yet: open the auction house once with this character|r" end
 		return AuctionSummary(c)
 	elseif src == "mail" then
-		if not c.mailScanned then return "|cffff8040not recorded yet: open a mailbox once with this character|r" end
+		if not c.mailScanned and (c.mailLetters or 0) == 0 then return "|cffff8040not recorded yet: open a mailbox once with this character|r" end
 		local parts = { string.format("%d letters", c.mailLetters or 0) }
 		if (c.mailMoney or 0) > 0 then table.insert(parts, AM.FormatGoldAt("inventory", c.mailMoney)) end
 		if c.mailExpires then
@@ -380,7 +392,7 @@ local function SectionDetail(c, src, count)
 			table.insert(parts, (left < MAIL_WARN_SECONDS and "|cffff3030" or "") .. "first expires in "
 				.. (left > 0 and AM.FormatDuration(left) or "now") .. "|r")
 		end
-		table.insert(parts, "seen " .. AM.FormatAgo(c.mailScanned))
+		table.insert(parts, MailSeen(c))
 		return table.concat(parts, "  ·  ")
 	end
 	return ""
@@ -490,6 +502,73 @@ local function CollectAllChars()
 	return out
 end
 
+-- Gold waiting in the mail: transfers, auction house sales, refunded bids...
+-- The icon is the amount's highest coin: gold, silver or copper
+local function CoinIcon(copper)
+	return "Interface\\Icons\\INV_Misc_Coin_0" .. (copper >= 10000 and 1 or copper >= 100 and 3 or 5)
+end
+local GOLD_TOOLTIP_LETTERS = 20
+
+local function GoldTooltip(item)
+	GameTooltip:AddDoubleLine("Gold in the mail", AM.FormatGoldCompact(item.gold), 1, 0.82, 0, 1, 1, 1)
+	for i, letter in ipairs(item.letters) do
+		if i > GOLD_TOOLTIP_LETTERS then
+			GameTooltip:AddLine(string.format("and %d more letters", #item.letters - GOLD_TOOLTIP_LETTERS), 0.6, 0.6, 0.6)
+			break
+		end
+		GameTooltip:AddLine(" ")
+		GameTooltip:AddDoubleLine(AM.ColoredName(letter.char), AM.FormatGoldCompact(letter.gold), 1, 1, 1, 1, 1, 1)
+		if letter.subject then GameTooltip:AddLine(letter.subject, 1, 1, 1) end
+		local left = letter.exp and letter.exp - time()
+		GameTooltip:AddDoubleLine(letter.sender and ("From " .. letter.sender) or " ",
+			left and (AM.MailExpiryColor(left) .. (left > 0 and ("Expires in " .. AM.FormatDuration(left)) or "Expired") .. "|r") or " ",
+			0.7, 0.7, 0.7, 1, 1, 1)
+	end
+end
+
+-- One entry per letter with gold, of every character, the largest amounts first. The search looks
+-- for the word "gold", the subject and the sender.
+local function CollectGold()
+	local out = {}
+	if not Wanted("mail") then return out end
+	for _, c in ipairs(AM:IterateChars()) do
+		for _, letter in ipairs(c.mailByLetter or {}) do
+			local subject = letter.subject ~= "" and letter.subject or nil
+			local text = ("gold " .. (subject or "") .. " " .. (letter.sender or "")):lower()
+			if (letter.money or 0) > 0 and (state.search == "" or text:find(state.search, 1, true)) then
+				local entry = { char = c, source = "mail", gold = letter.money, subject = subject, sender = letter.sender,
+					exp = letter.exp, icon = CoinIcon(letter.money), tooltip = GoldTooltip,
+					name = AM.FormatGoldAt("inventory", letter.money) .. (subject and ("  |cff808080" .. subject .. "|r") or "") }
+				entry.letters = { entry }
+				table.insert(out, entry)
+			end
+		end
+	end
+	table.sort(out, function(a, b)
+		if a.gold ~= b.gold then return a.gold > b.gold end
+		return (a.char.name or "") < (b.char.name or "")
+	end)
+	return out
+end
+
+local function SumGold(letters)
+	local total = 0
+	for _, letter in ipairs(letters) do total = total + letter.gold end
+	return total
+end
+
+-- "5g 20s in 3 letters"
+local function GoldText(letters)
+	return string.format("%s in %d %s", AM.FormatGoldAt("inventory", SumGold(letters)), #letters, #letters == 1 and "letter" or "letters")
+end
+
+-- The gold of every letter in a single icon, like the other items; its tooltip lists the letters
+local function GoldItem(letters)
+	local total = SumGold(letters)
+	local short = total >= 10000 and math.floor(total / 10000) .. "g" or total >= 100 and math.floor(total / 100) .. "s" or total .. "c"
+	return { icon = CoinIcon(total), gold = total, letters = letters, countText = short, tooltip = GoldTooltip }
+end
+
 -- One entry per item, with the total count, instead of one per stack.
 -- owners: { { char =, source =, n = }, ... }, one per character and location
 local function MergeItems(results)
@@ -528,24 +607,35 @@ local function MergeItems(results)
 	return out
 end
 
--- All-alts results: in sections by location or type, or together, then the total (perRow: see AddItems)
-local function ResultRows(results, group, perRow)
-	if #results == 0 then return {} end
+-- All-alts results: in sections by location or type, or together, then the total (perRow: see AddItems).
+-- gold: the letters with gold (CollectGold). They come first, in the Mail section or in one of their own.
+local function ResultRows(results, gold, group, perRow)
+	if #results == 0 and #gold == 0 then return {} end
 	local rows = {}
-	local function Add(list)
-		if perRow then return AddItems(rows, SortItems(MergeItems(list)), perRow) end
+	local function Add(list, letters)
+		if perRow then
+			local items = SortItems(MergeItems(list))
+			if #letters > 0 then table.insert(items, 1, GoldItem(letters)) end
+			return AddItems(rows, items, perRow)
+		end
+		for _, r in ipairs(letters) do table.insert(rows, r) end
 		for _, r in ipairs(list) do table.insert(rows, r) end
 	end
-	local function Summary(list)
+	local function Summary(list, letters)
 		local count, chars, nChars = 0, {}, 0
+		local function AddChar(c)
+			if not chars[c.guid] then chars[c.guid] = true; nChars = nChars + 1 end
+		end
 		for _, r in ipairs(list) do
 			count = count + r.n
-			if not chars[r.char.guid] then chars[r.char.guid] = true; nChars = nChars + 1 end
+			AddChar(r.char)
 		end
+		for _, r in ipairs(letters) do AddChar(r.char) end
 		return count, nChars
 	end
 	local sections = {}
 	if group == "type" then
+		if #gold > 0 then table.insert(sections, { label = "Gold", fold = "type:gold", items = {}, gold = gold }) end
 		for _, t in ipairs(AM.GroupByType(results)) do
 			table.insert(sections, { label = t.label, fold = "type:" .. t.key, items = t.items })
 		end
@@ -555,24 +645,39 @@ local function ResultRows(results, group, perRow)
 			for _, r in ipairs(results) do
 				if r.source == src then table.insert(list, r) end
 			end
-			if #list > 0 then table.insert(sections, { label = SOURCE_LABEL[src], fold = src, items = list }) end
+			local letters = src == "mail" and gold or nil
+			if #list > 0 or (letters and #letters > 0) then
+				table.insert(sections, { label = SOURCE_LABEL[src], fold = src, items = list, gold = letters })
+			end
 		end
 	end
 	if #sections > 0 then
 		local searching = state.search ~= ""
 		for _, section in ipairs(sections) do
-			local count, nChars = Summary(section.items)
+			local letters = section.gold or {}
+			local count, nChars = Summary(section.items, letters)
+			local parts = {}
+			if #section.items > 0 then
+				table.insert(parts, string.format("|cffffffff%s %s|r", AM.FormatNumber(count),
+					searching and "found" or count == 1 and "item" or "items"))
+			end
+			if #letters > 0 then table.insert(parts, "|cffffffff" .. GoldText(letters) .. "|r") end
+			table.insert(parts, string.format("%d %s", nChars, nChars == 1 and "character" or "characters"))
 			table.insert(rows, { header = section.label, fold = not searching and section.fold or nil,
-				detail = string.format("|cffffffff%s %s|r  ·  %d %s", AM.FormatNumber(count),
-					searching and "found" or count == 1 and "item" or "items", nChars, nChars == 1 and "character" or "characters") })
-			if searching or not AM.SectionCollapsed(section.fold) then Add(section.items) end
+				detail = table.concat(parts, "  ·  ") })
+			if searching or not AM.SectionCollapsed(section.fold) then Add(section.items, letters) end
 		end
 	else
-		Add(results)
+		Add(results, gold)
 	end
-	local count, nChars = Summary(results)
-	table.insert(rows, { footer = TotalText(count, #results,
-		string.format(" on |cffffffff%d|r %s", nChars, nChars == 1 and "character" or "characters")) })
+	local count, nChars = Summary(results, gold)
+	local goldText = #gold > 0 and "|cffffffff" .. GoldText(gold) .. "|r"
+	local onChars = string.format(" on |cffffffff%d|r %s", nChars, nChars == 1 and "character" or "characters")
+	if #results == 0 then
+		table.insert(rows, { footer = "Total: " .. goldText .. onChars })
+	else
+		table.insert(rows, { footer = TotalText(count, #results, onChars .. (goldText and "  ·  " .. goldText or "")) })
+	end
 	return rows
 end
 
@@ -652,9 +757,7 @@ local function Create(panel)
 	end)
 	check.label = AM.CreateText(check, "GameFontNormal", "LEFT")
 	check.label:SetPoint("LEFT", check, "RIGHT", 4, 0)
-	check.label:SetText("All alts")
-	-- Left of the search box, which it applies to
-	check:SetPoint("RIGHT", panel.search, "LEFT", -16 - check.label:GetStringWidth(), 0)
+	check.label:SetText("All Alts")
 	check:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:AddLine("Search all characters")
@@ -676,22 +779,23 @@ local function Create(panel)
 	}, function() AM:RefreshUI("inventory") end)
 	panel.group:SetPoint("LEFT", panel.filter, "RIGHT", 14, 0) -- room for the filter's reset button
 
-	-- List or icons; one choice for a single character and another for All alts
+	-- List or icons; one choice for a single character and another for All Alts
 	local list = AM.CreateCheckBox(right, 18)
 	list.label = AM.CreateText(list, "GameFontNormal", "LEFT")
 	list.label:SetPoint("LEFT", list, "RIGHT", 4, 0)
-	list.label:SetText("List")
+	list.label:SetText("View as List")
 	list:SetPoint("LEFT", panel.group, "RIGHT", 10, 0)
+	check:SetPoint("LEFT", list.label, "RIGHT", 16, 0)
 	list:SetScript("OnClick", function(self)
 		AltMasterDB.settings[ViewKey()] = self:GetChecked() and "list" or "icons"
 		AM:RefreshUI("inventory")
 	end)
 	list:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:AddLine("List")
+		GameTooltip:AddLine("View as List")
 		GameTooltip:AddLine("Checked: one item per line, with its name.", 1, 1, 1, true)
 		GameTooltip:AddLine("Unchecked: item icons, like in the bags.", 1, 1, 1, true)
-		GameTooltip:AddLine("Saved separately for one character and for All alts.", 0.7, 0.7, 0.7, true)
+		GameTooltip:AddLine("Saved separately for one character and for All Alts.", 0.7, 0.7, 0.7, true)
 		GameTooltip:Show()
 	end)
 	list:SetScript("OnLeave", GameTooltip_Hide)
@@ -758,15 +862,16 @@ local function Refresh(panel)
 	if state.allChars then
 		-- Without a search: every item of every character (of the locations in the filter)
 		local results = CollectAllChars()
-		local rows = ResultRows(results, group, perRow)
+		local gold = CollectGold()
+		local rows = ResultRows(results, gold, group, perRow)
 		shownList:SetList(rows)
 		panel.collapseAll:SetSections(rows)
 		if state.search == "" then
 			panel.info:SetText(string.format("%d items across all characters  ·  type an item name to search", #results))
 		else
-			panel.info:SetText(string.format("%d results across all characters", #results))
+			panel.info:SetText(string.format("%d results across all characters", #results + #gold))
 		end
-		if #results == 0 then
+		if #results == 0 and #gold == 0 then
 			panel.empty:SetText(#wanted == 0 and NOTHING_SELECTED
 				or state.search == "" and "No items recorded yet." or "No character has this item.")
 			panel.empty:Show()
@@ -797,7 +902,7 @@ local function Refresh(panel)
 	if single == "auctions" then
 		if c.auctionsScanned then table.insert(parts, AuctionSummary(c)) end
 	elseif single == "mail" then
-		if c.mailScanned then
+		if c.mailScanned or (c.mailLetters or 0) > 0 then
 			table.insert(parts, string.format("%d letters", c.mailLetters or 0))
 			if (c.mailHidden or 0) > 0 then
 				table.insert(parts, string.format("|cffff8040+%d not loaded (server shows 50)|r", c.mailHidden))
@@ -810,7 +915,7 @@ local function Refresh(panel)
 				table.insert(parts, (left < MAIL_WARN_SECONDS and "|cffff3030" or "") .. "First expires in "
 					.. (left > 0 and AM.FormatDuration(left) or "now (may be returned/deleted)") .. "|r")
 			end
-			table.insert(parts, "seen " .. AM.FormatAgo(c.mailScanned))
+			table.insert(parts, MailSeen(c))
 		end
 	else
 		-- Grouped by location, these are in the section headers
@@ -835,7 +940,7 @@ local function Refresh(panel)
 			panel.empty:SetText("Auctions not recorded yet.\nOpen the auction house once with this character.")
 		elseif single == "auctions" then
 			panel.empty:SetText("No auctions.")
-		elseif single == "mail" and not c.mailScanned then
+		elseif single == "mail" and not c.mailScanned and (c.mailLetters or 0) == 0 then
 			panel.empty:SetText("Mailbox not recorded yet.\nOpen a mailbox once with this character.")
 		elseif single == "mail" then
 			panel.empty:SetText("No items in the mailbox.")

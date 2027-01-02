@@ -53,13 +53,13 @@ local function ViewOption(module, key, default, label, what)
 				{ value = "list", label = default == "list" and "List (default)" or "List" },
 			}
 		end,
-		tooltip = what .. ". Icons: item icons, like in the bags. List: one item per line, with its name. Same as the List checkbox in that tab.",
+		tooltip = what .. ". Icons: item icons, like in the bags. List: one item per line, with its name. Same as the View as List checkbox in that tab.",
 		onChange = function() AM:RefreshUI(module) end }
 end
 
 -- Shows or hides information in the Characters tab, or in the Rest & Buffs one (General module)
-local function ColumnOption(key, label, what, panel, tab)
-	return { kind = "checkbox", tbl = CharColumns, key = key, variable = "AltMaster_column_" .. key, default = true,
+local function ColumnOption(key, label, what, panel, tab, default)
+	return { kind = "checkbox", tbl = CharColumns, key = key, variable = "AltMaster_column_" .. key, default = default ~= false,
 		dependsOn = "general", label = label,
 		tooltip = "Shows " .. what .. " in the " .. (tab or "Characters") .. " tab.",
 		onChange = function() AM:RefreshUI(panel or "characters") end }
@@ -259,6 +259,9 @@ AM.OPTION_PAGES = {
 		}),
 		-- One menu in the AltMaster window; a header and a check box each in the game's Options window
 		{ kind = "multi", label = "Columns shown", dependsOn = "general", items = {
+			ColumnOption("xp", "Experience", "the Experience column (XP bar). Hidden by default: it is also in the Rest & Buffs tab", nil, nil, false),
+			ColumnOption("rested", "Rested", "the Rested column (rested XP, as a part of a level). Hidden by default: it is also in the Rest & Buffs tab", nil, nil, false),
+			ColumnOption("fullIn", "Full in", "the Full in column (time until fully rested). Hidden by default: it is also in the Rest & Buffs tab", nil, nil, false),
 			ColumnOption("location", "Location", "the Location column (click it to see the character on the world map)"),
 			ColumnOption("home", "Hearthstone", "the Hearthstone column (where the character's Hearthstone takes it)"),
 			ColumnOption("gold", "Gold", "the Gold column"),
@@ -348,10 +351,10 @@ AM.OPTION_PAGES = {
 					{ value = "none", label = "None" },
 				}
 			end,
-			tooltip = "Sections of the Inventory tab, also with All alts. Location: Bags, Bank, Mail, Auctions and Equipped. Type: equipment, consumables, materials, recipes... None: every item together. Same as the Group by menu in the Inventory tab.",
+			tooltip = "Sections of the Inventory tab, also with All Alts. Location: Bags, Bank, Mail, Auctions and Equipped. Type: equipment, consumables, materials, recipes... None: every item together. Same as the Group by menu in the Inventory tab.",
 			onChange = function() AM:RefreshUI("inventory") end },
 		ViewOption("inventory", "inventoryView", "icons", "Item view: one character", "Inventory tab, with one character selected"),
-		ViewOption("inventory", "inventoryViewAll", "list", "Item view: All alts", "Inventory tab, with All alts checked"),
+		ViewOption("inventory", "inventoryViewAll", "list", "Item view: All Alts", "Inventory tab, with All Alts checked"),
 		{ kind = "slider", tbl = Settings_, key = "itemColumns", default = 0, min = 0, max = 30, step = 1, dependsOn = "inventory",
 			label = "Item columns",
 			format = function(value)
@@ -380,10 +383,10 @@ AM.OPTION_PAGES = {
 					{ value = "none", label = "None" },
 				}
 			end,
-			tooltip = "Sections of the Guild Bank tab. Bank tab: one per guild bank tab (one per guild with All guilds). Type: equipment, consumables, materials, recipes... None: every item together. Same as the Group by menu in the Guild Bank tab.",
+			tooltip = "Sections of the Guild Bank tab. Bank tab: one per guild bank tab (one per guild with All Guilds). Type: equipment, consumables, materials, recipes... None: every item together. Same as the Group by menu in the Guild Bank tab.",
 			onChange = function() AM:RefreshUI("guild") end },
 		ViewOption("guild", "guildView", "icons", "Item view: one guild", "Guild Bank tab, with one guild selected"),
-		ViewOption("guild", "guildViewAll", "list", "Item view: All guilds", "Guild Bank tab, with All guilds checked"),
+		ViewOption("guild", "guildViewAll", "list", "Item view: All Guilds", "Guild Bank tab, with All Guilds checked"),
 		{ kind = "slider", tbl = Settings_, key = "guildItemColumns", default = 0, min = 0, max = 30, step = 1, dependsOn = "guild",
 			label = "Item columns",
 			format = function(value)

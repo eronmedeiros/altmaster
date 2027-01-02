@@ -216,7 +216,7 @@ end
 --   rowHeight = 24,
 --   columns = {
 --     { key =, label =, width =, minWidth =, justify =, font =,   -- width: until the texts are measured
---       value = function(entry) end,  -- sort value (number or string); nil sorts last
+--       value = function(entry) end,  -- sort value (number or string); nil sorts last. Without it, the title does not sort
 --       descFirst = true,             -- first click sorts high to low
 --       create = function(row) return region end,     -- custom cell (default: text)
 --       layout = function(region, width) end,         -- custom cell width handling
@@ -334,7 +334,10 @@ function AM.CreateTable(parent, def)
 
 	function t:SortState()
 		local saved = Saved()
-		if saved.sort then return saved.sort, saved.desc and true or false end
+		for _, col in ipairs(cols) do
+			-- Not by a column that can no longer be sorted
+			if col.key == saved.sort and col.value then return saved.sort, saved.desc and true or false end
+		end
 		-- The default column, in the direction its first click gives
 		local key = AltMasterDB.settings.defaultSort[def.id]
 		for _, col in ipairs(cols) do
@@ -751,7 +754,7 @@ function AM.CreateItemButton(parent, size, framed)
 		else
 			self.border:Hide()
 		end
-		self.count:SetText((item.n and item.n > 1) and item.n or "")
+		self.count:SetText(item.countText or (item.n and item.n > 1) and item.n or "")
 		-- Auctions that are over (sold, or past their end) are shown in grey
 		local endsBy = item.auctionID and AM.AuctionEndsBy(item)
 		self.icon:SetDesaturated((item.ahSold or (endsBy and endsBy < time())) and true or false)
@@ -762,6 +765,11 @@ function AM.CreateItemButton(parent, size, framed)
 		if not self.item then return end
 		local item = self.item
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		if item.tooltip then -- not an item: gold in the mail (UI/Inventory.lua)
+			item.tooltip(item)
+			GameTooltip:Show()
+			return
+		end
 		if item.link then
 			GameTooltip:SetHyperlink(item.link)
 		elseif item.id and item.id > 0 then

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Inventory tab**: items and gold you mail to another of your characters show up in its Mail as soon as they are sent, without opening its mailbox. Item tooltips, the Mail column and the reagent totals count them too.
+- **Inventory tab**: **All Alts** also lists the gold waiting in the mail (transfers, auction house sales, refunded bids), with who it is for, the subject and the sender. Search for "gold" to see only it.
+- **Inventory and Guild Bank tabs**: the **List** checkbox is now **View as List**, and **All Alts** / **All Guilds** is next to it.
+- **Characters tab**: new columns **Experience**, **Rested** and **Full in**, the same as in the Rest & Buffs tab. They are hidden by default: turn them on in Settings > Characters > Columns shown.
+- **Characters tab**: clicking the titles of the Talents, Legacy and Respec columns no longer sorts the list.
+
 ## 2.4.1 - 2027-01-01
 
 - Fixed recipe tooltips showing **Can learn** for characters that already learned it: the books that raise a profession to Expert (Expert Cookbook, Expert First Aid, Expert Fishing), Carrie's Cookbook, and recipes not named exactly like what they teach (the Transmute recipes, Elixir of Giants, Enchant Bracer - Healing and others).

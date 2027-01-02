@@ -89,7 +89,8 @@ local DEFAULTS = {
 		-- Characters tab: information shown (General module options)
 		characterColumns = { experience = true, location = true, home = true, gold = true, lastSeen = true,
 			mail = true, talents = true, legacy = true, respec = true, transmog = true,
-			worldBuffs = true, otherBuffs = true }, -- Rest & Buffs tab, like experience
+			xp = false, rested = false, fullIn = false,
+			worldBuffs = true, otherBuffs = true }, -- Rest & Buffs tab, like experience (its XP, Rested and Full in)
 		-- Scale of each kind of window (UI/Widgets.lua, AM.WindowScale)
 		scales = { main = 1, profession = 1, character = 1, talents = 1, legacy = 1, guildInfo = 1 },
 		floatButton = { show = false, size = 40, locked = false }, -- floating button to open AltMaster (Integrations/Shortcuts.lua)
@@ -109,7 +110,7 @@ local DEFAULTS = {
 		tooltipRecipes = true,       -- recipe tooltips: status on each alt
 		inventoryGroup = "location", -- Inventory tab: sections by "location", by "type", or "none"
 		inventoryView = "icons",     -- Inventory tab, one character: "icons" or "list"
-		inventoryViewAll = "list",   -- the same, with All alts
+		inventoryViewAll = "list",   -- the same, with All Alts
 		itemColumns = 0,             -- Inventory tab: most items per row (0 = as many as fit)
 		guildItemColumns = 0,        -- Guild Bank tab: most items per row (0 = as many as fit)
 		tooltipGuild = true,         -- item tooltips: count in each guild bank
@@ -127,7 +128,7 @@ local DEFAULTS = {
 		guildCharsOpen = {},         -- Guild tab: [guild key] = true while its characters are shown in the list
 		collapsedSections = {},      -- [section key] = closed (true) or open (false) by itself since then
 		guildView = "icons",         -- Guild tab: "icons" or "list"
-		guildViewAll = "list",       -- the same, with All guilds
+		guildViewAll = "list",       -- the same, with All Guilds
 		guildIcon = "",              -- Guild Bank tab: key of the guild whose tabard is its icon ("" = white tabard)
 		guildGroup = "tab",          -- Guild tab: sections by bank "tab", by "type", or "none"
 		nativeOtherReagents = true,  -- "Reagents from All Characters" in the game's profession window
@@ -241,10 +242,12 @@ AM:On("ADDON_LOADED", function(_, name)
 		settings.inventorySections, settings.guildSections = nil, nil
 	end
 	-- Experience, Rested and Full in were columns of the Characters tab (before 2.2.0): a sort order
-	-- chosen by one of them goes with them to the Rest & Buffs tab
+	-- chosen by one of them goes with them to the Rest & Buffs tab. Not once the Characters tab has them
+	-- again (characterColumns.xp, after 2.4.1): then the order belongs there.
 	local columns = settings and settings.columns
 	local old = columns and columns.characters
-	if old and (old.sort == "xp" or old.sort == "rested" or old.sort == "fullIn") then
+	if old and not (settings.characterColumns and settings.characterColumns.xp ~= nil)
+		and (old.sort == "xp" or old.sort == "rested" or old.sort == "fullIn") then
 		columns.rest = columns.rest or { widths = {}, sort = old.sort, desc = old.desc }
 		old.sort, old.desc = nil, nil
 	end
@@ -408,7 +411,7 @@ end
 
 -- Colored dot for the character's mail that expires first (nil when there is no mail)
 function AM.MailExpiryDot(c, size)
-	if not c.mailScanned or (c.mailLetters or 0) == 0 or not c.mailExpires then return nil end
+	if (c.mailLetters or 0) == 0 or not c.mailExpires then return nil end
 	local level = AM.MailExpiryLevel(c.mailExpires - time())
 	return string.format("|T%s:%d:%d|t", MAIL_DOTS[level], size or 14, size or 14), level
 end

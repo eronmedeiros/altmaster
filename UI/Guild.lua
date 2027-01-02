@@ -25,7 +25,7 @@ local GUILD_ICON = "Interface\\Icons\\INV_Misc_Bag_10_Green"
 local TABARD_ICON = "Interface\\Icons\\INV_Shirt_GuildTabard_01" -- guild whose tabard is not recorded
 
 -- hidden: bank tabs (by number) left out in the Filter menu; hiddenGuilds: guilds (by key) left
--- out in it with "All guilds" checked (allGuilds)
+-- out in it with "All Guilds" checked (allGuilds)
 local state = { hidden = {}, hiddenGuilds = {}, allGuilds = false, search = "" }
 local CountOf, SortItems = AM.CountItems, AM.SortItems
 
@@ -129,7 +129,7 @@ local function CharsOpen(guild)
 	return AltMasterDB.settings.guildCharsOpen[guild.key] == true
 end
 
--- Shows one guild's bank (also from "All guilds")
+-- Shows one guild's bank (also from "All Guilds")
 local function SelectGuild(key)
 	if AM.guildSelected == key and not state.allGuilds then return end
 	if AM.guildSelected ~= key then wipe(state.hidden) end -- another guild, other bank tabs
@@ -270,7 +270,7 @@ local function GridInitRow(row)
 	row.topLine:SetPoint("TOPLEFT", 0, -3)
 	row.topLine:SetPoint("TOPRIGHT", 0, -3)
 
-	-- List view: icon, name, guild (All guilds), count and bank tab. The whole row shows the item's tooltip
+	-- List view: icon, name, guild (All Guilds), count and bank tab. The whole row shows the item's tooltip
 	row.item = AM.CreateItemButton(row, 20)
 	row.item:SetPoint("LEFT", 4, 0)
 	row.name = AM.CreateText(row, "GameFontHighlight", "LEFT", 250)
@@ -333,7 +333,7 @@ local function GridFillRow(row, data)
 		local b = row.buttons[i]
 		if not b then
 			b = AM.CreateItemButton(row, ITEM_SIZE, true)
-			-- All guilds: the guilds that have the item, unless its tooltip already lists them
+			-- All Guilds: the guilds that have the item, unless its tooltip already lists them
 			-- (Integrations/Tooltip.lua)
 			b:HookScript("OnEnter", function(self)
 				local it = self.item
@@ -480,7 +480,7 @@ local function BuildRows(guild, perRow, group)
 end
 
 ---------------------------------------------------------------------------
--- All guilds
+-- All Guilds
 ---------------------------------------------------------------------------
 -- Every item of the guilds checked in the Filter menu, by name:
 -- { { item=, guild=, where = name of the bank tab }, ... }
@@ -612,7 +612,7 @@ local function ViewKey()
 	return state.allGuilds and "guildViewAll" or "guildView"
 end
 
--- What the Filter menu lists: the guilds with "All guilds" checked, else the bank tabs of the
+-- What the Filter menu lists: the guilds with "All Guilds" checked, else the bank tabs of the
 -- selected one. { { key=, name=, text = in the menu, tip= }, ... }, and the table with the hidden ones
 local function FilterEntries()
 	local out = {}
@@ -708,9 +708,7 @@ local function Create(panel)
 	end)
 	check.label = AM.CreateText(check, "GameFontNormal", "LEFT")
 	check.label:SetPoint("LEFT", check, "RIGHT", 4, 0)
-	check.label:SetText("All guilds")
-	-- Left of the search box, which it applies to
-	check:SetPoint("RIGHT", panel.search, "LEFT", -16 - check.label:GetStringWidth(), 0)
+	check.label:SetText("All Guilds")
 	check:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:AddLine("Search all guild banks")
@@ -720,7 +718,7 @@ local function Create(panel)
 	check:SetScript("OnLeave", GameTooltip_Hide)
 	panel.allCheck = check
 
-	-- One section per bank tab (per guild with All guilds) or per type, or every item together
+	-- One section per bank tab (per guild with All Guilds) or per type, or every item together
 	panel.group = AM.CreateGroupDropdown(right, "guildGroup", {
 		{ value = "tab", label = function() return state.allGuilds and "Guild" or "Bank tab" end },
 		{ value = "type", label = "Type" },
@@ -731,18 +729,19 @@ local function Create(panel)
 	local list = AM.CreateCheckBox(right, 18)
 	list.label = AM.CreateText(list, "GameFontNormal", "LEFT")
 	list.label:SetPoint("LEFT", list, "RIGHT", 4, 0)
-	list.label:SetText("List")
+	list.label:SetText("View as List")
 	list:SetPoint("LEFT", panel.group, "RIGHT", 10, 0)
+	check:SetPoint("LEFT", list.label, "RIGHT", 16, 0)
 	list:SetScript("OnClick", function(self)
 		AltMasterDB.settings[ViewKey()] = self:GetChecked() and "list" or "icons"
 		AM:RefreshUI("guild")
 	end)
 	list:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:AddLine("List")
+		GameTooltip:AddLine("View as List")
 		GameTooltip:AddLine("Checked: one item per line, with its name.", 1, 1, 1, true)
 		GameTooltip:AddLine("Unchecked: item icons, like in the bank.", 1, 1, 1, true)
-		GameTooltip:AddLine("Saved separately for one guild and for All guilds.", 0.7, 0.7, 0.7, true)
+		GameTooltip:AddLine("Saved separately for one guild and for All Guilds.", 0.7, 0.7, 0.7, true)
 		GameTooltip:Show()
 	end)
 	list:SetScript("OnLeave", GameTooltip_Hide)
@@ -812,7 +811,7 @@ local function Refresh(panel)
 
 	local listView = AltMasterDB.settings[ViewKey()] == "list"
 	local perRow = not listView and AM.ItemsPerRow(panel.grid:GetWidth(), ITEM_SIZE, ITEM_GAP, "guildItemColumns") or nil
-	-- One guild only: with All guilds the text takes the button's place
+	-- One guild only: with All Guilds the text takes the button's place
 	local single = guild ~= nil and not state.allGuilds
 	panel.moreInfo:SetShown(single)
 	panel.filterText:SetPoint("TOPRIGHT", single and -128 or -20, -33)

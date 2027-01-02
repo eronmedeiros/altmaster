@@ -1,5 +1,5 @@
 -- AltMaster: "Characters" tab (location, gold, mail, talents, Legacy, last login). Experience and
--- rested XP are in the Rest & Buffs tab (UI/Rest.lua).
+-- rested XP are hidden here by default: the Rest & Buffs tab (UI/Rest.lua) has them too.
 local _, AM = ...
 
 local ICON_W = 29
@@ -136,9 +136,8 @@ end
 
 -- Respec cell: gold the next respec costs ("~" = estimate); click opens the window it belongs to
 local function RespecColumn(kind, title, open)
-	return { key = kind .. "Respec", label = "Respec", title = title, width = 58, minWidth = 40, justify = "CENTER", descFirst = true,
+	return { key = kind .. "Respec", label = "Respec", title = title, width = 58, minWidth = 40, justify = "CENTER",
 		shown = function() return Option(kind)() and Option("respec")() end,
-		value = function(e) return (AM.RespecCost(e.char, kind)) end,
 		create = function(row)
 			local b = CreateFrame("Button", nil, row)
 			b:SetHeight(22)
@@ -234,6 +233,56 @@ local function CreateLocationCell(row)
 	return b
 end
 
+-- Experience, Rested and Full in: the same columns in this tab and in Rest & Buffs (UI/Rest.lua).
+-- Each argument is the column's shown function.
+function AM.RestTime(e)
+	local r = e.rest
+	if r.maxLevel or r.noData then return nil end
+	return r.timeToFull
+end
+
+function AM.RestColumns(shownXP, shownRested, shownFullIn)
+	return { key = "xp", label = "Experience", shown = shownXP, width = 105, minWidth = 50, descFirst = true,
+			value = function(e)
+				local c = e.char
+				if e.rest.maxLevel then return math.huge end
+				if not c.xpMax or c.xpMax <= 0 then return nil end
+				return (c.level or 0) + (c.xp or 0) / c.xpMax
+			end,
+			create = function(row) return AM.CreateXPBar(row, 100, 16) end,
+			layout = function(bar, width) bar:SetWidth(math.max(20, width - 10)) end,
+			measure = function() return 95 end }, -- a bar: its text always fits
+		{ key = "rested", label = "Rested", shown = shownRested, width = 90, justify = "CENTER", descFirst = true,
+			value = function(e)
+				if e.rest.maxLevel or e.rest.noData then return nil end
+				return e.rest.levelPct
+			end },
+		{ key = "fullIn", label = "Full in", shown = shownFullIn, width = 85, justify = "CENTER", value = AM.RestTime }
+end
+
+function AM.FillRestCells(cells, c, r)
+	if r.maxLevel or r.noData then
+		cells.xp:SetXP(0, 0, 0)
+		cells.xp.text:SetText(r.maxLevel and "Max level" or "No data")
+		cells.rested:SetText("|cff808080-|r")
+		cells.fullIn:SetText("|cff808080-|r")
+	else
+		cells.xp:SetXP(c.xp or 0, c.xpMax, r.rested)
+		cells.xp.text:SetFormattedText("%.0f%%", 100 * (c.xp or 0) / c.xpMax)
+		local pct = r.levelPct * 100
+		local color = r.full and "|cff20ff20" or (pct >= 100 and "|cff66ccff" or "|cffffffff")
+		cells.rested:SetText(string.format("%s%.0f%%|r |cff808080/ 150%%|r", color, pct))
+		if r.full then
+			cells.fullIn:SetText("|cff20ff20Fully rested|r")
+		else
+			cells.fullIn:SetText((r.resting and "|cffffffff" or "|cffff8040") .. AM.FormatDuration(r.timeToFull) .. "|r")
+		end
+	end
+end
+
+local xpCol, restedCol, fullInCol = AM.RestColumns(Option("xp"), Option("rested"), Option("fullIn"))
+
+-- Talents, Legacy and their Respec columns have no value: clicking their titles does not sort
 local COLS = {
 	{ key = "name", label = "Character", width = 135, value = function(e) return e.char.name end,
 		-- Name, with the guild and rank underneath (UI/Widgets.lua)
@@ -241,6 +290,7 @@ local COLS = {
 		layout = AM.LayoutNameCell, measure = AM.MeasureNameCell },
 	{ key = "level", label = "Lvl", width = 34, minWidth = 28, justify = "CENTER", descFirst = true,
 		value = function(e) return e.char.level end },
+	xpCol, restedCol, fullInCol, -- hidden by default
 	{ key = "zone", label = "Location", shown = Option("location"), width = 105,
 		value = function(e) return LinesValue(LocationLines(e.char)) end,
 		create = CreateLocationCell,
@@ -256,22 +306,17 @@ local COLS = {
 	{ key = "mail", label = "Mail", shown = Option("mail"), width = 62, minWidth = 40, justify = "CENTER",
 		value = function(e)
 			local c = e.char
-			if not c.mailScanned or (c.mailLetters or 0) == 0 or not c.mailExpires then return nil end
+			if (c.mailLetters or 0) == 0 or not c.mailExpires then return nil end
 			return c.mailExpires
 		end },
 	-- Talents: icon of the tree with the most points, and the points per tree
-	{ key = "talents", label = "Talents", shown = Option("talents"), width = 90, minWidth = 50, descFirst = true,
-		value = function(e)
-			local _, best = AM.TalentSummary(e.char)
-			return best and best.name or nil
-		end,
+	{ key = "talents", label = "Talents", shown = Option("talents"), width = 90, minWidth = 50,
 		create = CreateTalentCell,
 		measure = function(cell) return cell.text:GetUnboundedStringWidth() + (cell.icon:IsShown() and 22 or 0) end,
 		layout = function(cell, width) cell:SetWidth(math.max(20, width - 6)) end },
 	RespecColumn("talents", "Talent respec cost", function(c) AM:ShowTalentWindow(c) end),
 	-- Legacy: points spent per tree ("12/5/0") and points waiting to be spent; click opens the Legacy window
-	{ key = "legacy", label = "Legacy", shown = Option("legacy"), width = 90, minWidth = 50, justify = "CENTER", descFirst = true,
-		value = function(e) return e.char.legacy and e.char.legacy.spent or nil end,
+	{ key = "legacy", label = "Legacy", shown = Option("legacy"), width = 90, minWidth = 50, justify = "CENTER",
 		create = CreateLegacyCell,
 		layout = function(cell, width) cell:SetWidth(math.max(20, width - 6)) end },
 	RespecColumn("legacy", "Legacy respec cost", function(c) AM:ShowLegacyWindow(c) end),
@@ -340,7 +385,7 @@ local function ShowTooltip(row)
 	end
 	local home, homeZone = HomeLines(c)
 	GameTooltip:AddDoubleLine("Hearthstone", home and ((homeZone and homeZone .. " - " or "") .. home) or "not recorded yet: log in once", 1, 0.82, 0, c.home and 1 or 0.6, c.home and 1 or 0.6, c.home and 1 or 0.6)
-	if c.mailScanned and (c.mailLetters or 0) > 0 then
+	if (c.mailLetters or 0) > 0 then
 		local left = c.mailExpires and (c.mailExpires - time())
 		GameTooltip:AddDoubleLine("Mail", string.format("%d %s", c.mailLetters, c.mailLetters == 1 and "letter" or "letters")
 			.. (left and ("  " .. AM.MailExpiryColor(left) .. "first expires in " .. (left > 0 and AM.FormatDuration(left) or "now") .. "|r") or ""),
@@ -394,6 +439,7 @@ local function FillRow(row, entry)
 
 	AM.FillNameCell(cells.name, c)
 	cells.level:SetText(c.level or "?")
+	AM.FillRestCells(cells, c, r)
 
 	cells.zone:SetChar(c, r.resting)
 	local home, homeZone = HomeLines(c)

@@ -48,9 +48,10 @@ AltMaster's windows are above the game's. While a window of the game is open (ch
 - Guild name and rank under each character's name (recorded at login and when the guild or rank changes).
 - Level, location (with an icon in a rested area), gold (starting at the highest coin that is not zero: `2g 0s 11c`, `3s 0c`, `11c`), and time since last login (`2mo 3d 4h 15m`).
 - **Location** shows the place with its zone underneath. A building inside a town has the town's name too, also in Hearthstone ("Gallows' End Tavern, Brill"). In a capital city, Location and Hearthstone show the city and the zone around it (Orgrimmar, Durotar); the tooltip of the location has the district. Location and Hearthstone are sorted by zone.
+- **Experience**, **Rested** and **Full in**: the same columns as in the Rest & Buffs tab, each with its own option. Hidden by default.
 - Click a **location** to open the world map there: the character's face glows at the place where it was last seen (the last place outdoors, if it is in an instance), even when the faces are hidden on the map. Not available in combat.
 - **Hearthstone**: the place where the character's Hearthstone takes it, with its zone underneath (`?` = not recorded yet: log in once).
-- Sorted by level, highest first, until you pick another column (or another **Default sort** in the options).
+- Sorted by level, highest first, until you pick another column (or another **Default sort** in the options). Talents, Legacy and Respec do not sort.
 - **Mail**: number of letters waiting, with a dot colored by the letter that expires first: **red** under 3 days, **yellow** up to 14 days, **green** after that (`-` = empty mailbox, `?` = mailbox not opened yet). The tooltip shows when it expires; sorting puts the most urgent first. The Inventory tab's mail badge uses the same colors.
 - **Talents**: icon of the tree with the most points and the points per tree (e.g. `31/20/0`). Click it to open the Talents window.
 - **Legacy**: points spent in each Legacy tree (e.g. `2/7/0`). Characters with Legacy Points waiting to be spent are flagged: green background, `+N` and a mark. Points are earned by the whole account, so a new one shows on every character, even those that have not logged in since. The tooltip shows the Legacy level and the points spent in each Legacy tree. Click it to open the Legacy window (the game's own window for the logged-in character).
@@ -82,24 +83,24 @@ AltMaster's windows are above the game's. While a window of the game is open (ch
 ### Inventory tab
 - Character list with used/total bag and bank slots. **Left-click** a character to show its items; **right-click** to open its **Character Info** window (hover for a reminder).
 - Item grid with search and a **Filter** menu: check any combination of Bags, Bank, Mail, Auctions and Equipped, or use **Only Bags**, **Only Bank**... for a single one. The locations shown are named on the line below; the button's reset icon shows everything again.
-- **List** checkbox: checked, one item per line with its name, count and location; unchecked, item icons like in the bags. One character and **All alts** each keep their own choice (icons and list by default). With **All alts** in icons, each item has a single icon with the total of every character (one per section when grouped by location); hover it to see how many each character has.
-- **Group by** menu: **Location** splits the items into **Bags**, **Bank**, **Mail**, **Auctions** and **Equipped** sections, each with its details (free slots, when it was recorded, letters); **Type** into Equipment, Consumables, Materials, Recipes, Quest items, Bags and ammunition, Other and Junk (poor quality); **None** shows everything together. While searching, sections without matches are hidden and each section header shows how many were found. The choice is saved, and it also applies to the **All alts** results.
+- **View as List** checkbox: checked, one item per line with its name, count and location; unchecked, item icons like in the bags. One character and **All Alts** each keep their own choice (icons and list by default). With **All Alts** in icons, each item has a single icon with the total of every character (one per section when grouped by location); hover it to see how many each character has.
+- **Group by** menu: **Location** splits the items into **Bags**, **Bank**, **Mail**, **Auctions** and **Equipped** sections, each with its details (free slots, when it was recorded, letters); **Type** into Equipment, Consumables, Materials, Recipes, Quest items, Bags and ammunition, Other and Junk (poor quality); **None** shows everything together. While searching, sections without matches are hidden and each section header shows how many were found. The choice is saved, and it also applies to the **All Alts** results.
 - Click a section header to close or open it, or use **Collapse all** / **Expand all**. Closed sections are remembered, and **Collapse all** / **Expand all** also applies to the other **Group by** choices. Locations with nothing in them, or not recorded yet, are only named in a line at the end. Searches show the matches of every section, closed or not.
 - **Separate bags** / **Separate letters** switch on the Bags, Bank and Mail section headers: checked, the section is split into one group per bag (name, icon, free slots) or per letter (sender, subject, expiration, money, COD); unchecked, all its items are shown together. Each switch is saved.
-- Searches end with a **Total** line: items found and stacks (plus how many characters, with **All alts**).
-- **Mail** shows the items waiting in the mailbox, letter count, money attached, and when the first mail expires (red when under 3 days). Item tooltips show sender, expiration and COD. A mail icon next to each character shows how many letters are waiting.
+- Searches end with a **Total** line: items found and stacks (plus how many characters, with **All Alts**).
+- **Mail** shows the items waiting in the mailbox, letter count, money attached, and when the first mail expires (red when under 3 days). Item tooltips show sender, expiration and COD. A mail icon next to each character shows how many letters are waiting. Items and gold you mail to another of your characters show up there as soon as they are sent, without opening its mailbox; they are marked as sent since it was last seen.
 - **Auctions** shows the character's own auctions, recorded every time it opens the auction house (and after posting or cancelling there). Item tooltips show time left, buyout and current bid. Sold auctions, and auctions past their end, are shown in grey; the section header counts them. Opening the auction house again replaces the list. Opening a mailbox also removes the auctions whose letter is waiting there ("Auction successful", "Auction expired" or "Auction cancelled").
-- **All alts** checkbox: lists the items of every character, with who owns each one and where (sorted by name, limited to the locations checked in the Filter menu). Type an item name to search them.
+- **All Alts** checkbox: lists the items of every character, with who owns each one and where (sorted by name, limited to the locations checked in the Filter menu). Type an item name to search them. Gold waiting in the mail (transfers, auction house sales, refunded bids) is listed too, one line per letter, or as a single icon whose tooltip has every letter; search for "gold", the subject or the sender to find it.
 
 ### Guild Bank tab
 - Left: every guild your characters are in, with its tabard, its gold and when its bank was last recorded. The **+** under a guild shows those characters with their level (AltMaster remembers which guilds are open). Click a guild to show its bank; hover it to see the rank of each character. Characters without a guild are not listed. The game only gives the tabard of the logged-in character's guild: log in once with a character of each guild to record it.
 - Right: the selected guild's bank, with search, guild money and when it was recorded and by whom.
 - **Filter** menu: check the bank tabs to show, or use **Only ...** for a single one (dimmed icon = not recorded yet). The x on the button shows all of them again; so does choosing another guild.
-- **List**: one item per line, with its name, count and bank tab, instead of icons. One guild and **All guilds** each keep their own choice (icons and list by default).
-- **All guilds** checkbox: the items of every guild bank, with which guild has each one. Type an item name to search them. The Filter menu then lists the guilds, and Group by has **Guild** instead of Bank tab. As icons, each item is shown once, with the total of every guild. Click a line of the list, or a guild on the left, to go back to that guild's bank.
+- **View as List**: one item per line, with its name, count and bank tab, instead of icons. One guild and **All Guilds** each keep their own choice (icons and list by default).
+- **All Guilds** checkbox: the items of every guild bank, with which guild has each one. Type an item name to search them. The Filter menu then lists the guilds, and Group by has **Guild** instead of Bank tab. As icons, each item is shown once, with the total of every guild. Click a line of the list, or a guild on the left, to go back to that guild's bank.
 - **Group by** menu: **Bank tab** (name, slots used, when it was recorded), **Type** (as in the Inventory tab) or **None**. Sections close and open like in the Inventory tab. While searching, a total is shown under the items.
 - The bank belongs to the guild: all characters of the same guild show the same data. It is recorded when a character opens the guild bank: AltMaster asks the server for each tab the character can view, one at a time, and reads it again when items move. Tabs the character cannot view keep what another character recorded.
-- **More Info** button: opens the guild window of the selected guild (hidden with **All guilds**). It is read-only and laid out like the game's Guild & Communities window, with two side tabs:
+- **More Info** button: opens the guild window of the selected guild (hidden with **All Guilds**). It is read-only and laid out like the game's Guild & Communities window, with two side tabs:
   - **Info**: message of the day, guild information and guild news (hover an item to see it, Shift-click to link it).
   - **Roster**: level, class, name, rank and note, with the number of members above. Click a column title to sort, again to reverse. Your own characters are highlighted.
   - The game only gives this for the logged-in character's guild, which is shown live. Other guilds are shown as last recorded, and the bottom of the window says when and by whom. Who is online and officer notes are not recorded.
@@ -166,7 +167,7 @@ Options > AddOns > **AltMaster** (or `/am options`), or the **Settings** side ta
 | Appearance | Gold precision: smallest coin shown (0g 0s 0c, 0g 0s or 0g), one option each for the total at the top and the Characters, Inventory, Guild Bank and Gold tabs | 0g 0s 0c |
 | Appearance | Window scale (70%–150%), one option per window: AltMaster, Profession, Character Info, Talents, Legacy and Guild | 100% |
 | Characters | Default sort: Name, Level, Location, Hearthstone, Gold or Last login | Level |
-| Characters | Columns shown: Location, Hearthstone, Gold, Mail, Talents, Legacy points, Respec cost, Transmog, Last login | all |
+| Characters | Columns shown: Experience, Rested, Full in, Location, Hearthstone, Gold, Mail, Talents, Legacy points, Respec cost, Transmog, Last login | all but Experience, Rested and Full in |
 | Rest & Buffs | Tab icon: any buff the classes can cast | Power Word: Fortitude |
 | Rest & Buffs | Default sort: Name, Level, Rested or Full in | Full in |
 | Rest & Buffs | Columns shown: Experience, World buffs, Other buffs | all |
@@ -183,13 +184,13 @@ Options > AddOns > **AltMaster** (or `/am options`), or the **Settings** side ta
 | Inventory | Default sort of the character list: Name, Level or Free bag space (same as the menu above the list) | Name |
 | Inventory | Group items by: Location, Type or None (same as the tab's Group by menu) | Location |
 | Inventory | Item view: one character (Icons or List) | Icons |
-| Inventory | Item view: All alts (Icons or List) | List |
+| Inventory | Item view: All Alts (Icons or List) | List |
 | Inventory | Item columns: most items per row (0–30; a wider window shows more, up to this number) | No limit |
 | Inventory | Character list in the mailbox (arrow in the "To:" box, last mailed first) | on |
 | Guild Bank | Tab icon: white tabard, or the tabard of one of your characters' guilds (the tab opens with that guild selected, or with the first of the list for the white tabard; white again when no character is in it any more) | White tabard |
 | Guild Bank | Group items by: Bank tab, Type or None (same as the tab's Group by menu) | Bank tab |
 | Guild Bank | Item view: one guild (Icons or List) | Icons |
-| Guild Bank | Item view: All guilds (Icons or List) | List |
+| Guild Bank | Item view: All Guilds (Icons or List) | List |
 | Guild Bank | Item columns: most items per row (0–30) | No limit |
 | Gold | Default sort: Name, Level, Earned, Spent, Result, Transfers or Balance | Result |
 | Gold | Count transfers between your characters (part of Earned, Spent and Result) | on |
@@ -250,7 +251,7 @@ Data is saved per character when you play it:
 | Comprehension skill (untranslated scrolls) | Login and on skill change, with the other skills (General module) |
 | Bags and equipment | Login and on change |
 | Bank | When you open the bank |
-| Mailbox | When you open a mailbox (mail is not marked as read) |
+| Mailbox | When you open a mailbox (mail is not marked as read), and when another of your characters sends it a letter |
 | Auctions | When you open the auction house; sold/returned ones are also removed when their letter is seen in the mailbox |
 | Guild bank | When you open the guild bank (every tab the character can view) |
 | Guild message of the day, information, news, roster | Login and on change, for the logged-in character's guild |

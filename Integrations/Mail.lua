@@ -1,6 +1,7 @@
 -- AltMaster: additions to the game's mailbox
 --   * An arrow in the "To:" box of the Send Mail tab lists your other characters that can
 --     receive the mail (same realm and faction), the last one you mailed first.
+--   * A letter sent to one of your characters is added to its recorded mailbox right away.
 local _, AM = ...
 
 local arrow
@@ -72,17 +73,52 @@ end
 AM:On("MAIL_SHOW", function() AM:UpdateMailArrow() end)
 
 ---------------------------------------------------------------------------
--- When each character was last mailed (sorts the list above)
+-- Letters sent to the player's own characters: added to the recorded mailbox of the one that
+-- gets them, and when each was last mailed (sorts the list above)
 ---------------------------------------------------------------------------
-local pending -- recipient of the mail being sent
+local LETTER_SECONDS, COD_SECONDS = 30 * 86400, 3 * 86400 -- how long a letter stays in the mailbox
+local money, cod = 0, 0 -- of the letter being written
+local pending           -- { to = recipient, letter = } while the server has not answered
 
-hooksecurefunc("SendMail", function(recipient) pending = recipient end)
+hooksecurefunc("SetSendMailMoney", function(copper) money = tonumber(copper) or 0 end)
+hooksecurefunc("SetSendMailCOD", function(copper) cod = tonumber(copper) or 0 end)
+
+-- The attachments are only cleared when the server answers, so they can still be read here
+hooksecurefunc("SendMail", function(recipient, subject)
+	local me = AM:GetChar()
+	local letter = {
+		sender = me and me.name, subject = subject,
+		exp = time() + (cod > 0 and COD_SECONDS or LETTER_SECONDS),
+		money = money > 0 and money or nil,
+		cod = cod > 0 and cod or nil,
+		items = {},
+	}
+	money, cod = 0, 0
+	local byKey = {}
+	for i = 1, ATTACHMENTS_MAX_SEND or 12 do
+		local name, itemID, icon, count, quality = GetSendMailItem(i)
+		if name then
+			local link = GetSendMailItemLink(i)
+			local key = link or itemID
+			local item = byKey[key]
+			if not item then
+				item = { link = link, id = itemID, icon = icon, q = quality, n = 0, exp = letter.exp, sender = letter.sender, cod = letter.cod }
+				byKey[key] = item
+				table.insert(letter.items, item)
+			end
+			item.n = item.n + (count or 1)
+		end
+	end
+	pending = { to = recipient, letter = letter }
+end)
 
 AM:On("MAIL_SEND_SUCCESS", function()
-	if not pending then return end
-	local c = AM:FindChar(pending)
+	local sent = pending
 	pending = nil
-	if c then c.mailSentAt = time() end
+	local c = sent and AM:FindChar(sent.to)
+	if not c or AM:IsCurrent(c) then return end
+	c.mailSentAt = time()
+	AM:AddSentLetter(c, sent.letter) -- Core/Scanner.lua
 end)
 
 AM:On("MAIL_FAILED", function() pending = nil end)

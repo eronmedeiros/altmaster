@@ -15,12 +15,6 @@ end
 
 local function ShowXP() return leveling and Option("experience") end
 
-local function RestTime(e)
-	local r = e.rest
-	if r.maxLevel or r.noData then return nil end
-	return r.timeToFull
-end
-
 ---------------------------------------------------------------------------
 -- Cells
 ---------------------------------------------------------------------------
@@ -136,28 +130,14 @@ end
 ---------------------------------------------------------------------------
 -- Columns
 ---------------------------------------------------------------------------
+local xpCol, restedCol, fullInCol = AM.RestColumns(ShowXP, ShowXP, ShowXP) -- UI/Characters.lua
 local COLS = {
 	{ key = "name", label = "Character", width = 135, value = function(e) return e.char.name end,
 		create = AM.CreateNameCell,
 		layout = AM.LayoutNameCell, measure = AM.MeasureNameCell },
 	{ key = "level", label = "Lvl", width = 34, minWidth = 28, justify = "CENTER", descFirst = true,
 		value = function(e) return e.char.level end },
-	{ key = "xp", label = "Experience", shown = ShowXP, width = 105, minWidth = 50, descFirst = true,
-		value = function(e)
-			local c = e.char
-			if e.rest.maxLevel then return math.huge end
-			if not c.xpMax or c.xpMax <= 0 then return nil end
-			return (c.level or 0) + (c.xp or 0) / c.xpMax
-		end,
-		create = function(row) return AM.CreateXPBar(row, 100, 16) end,
-		layout = function(bar, width) bar:SetWidth(math.max(20, width - 10)) end,
-		measure = function() return 95 end }, -- a bar: its text always fits
-	{ key = "rested", label = "Rested", shown = ShowXP, width = 90, justify = "CENTER", descFirst = true,
-		value = function(e)
-			if e.rest.maxLevel or e.rest.noData then return nil end
-			return e.rest.levelPct
-		end },
-	{ key = "fullIn", label = "Full in", shown = ShowXP, width = 85, justify = "CENTER", value = RestTime },
+	xpCol, restedCol, fullInCol,
 }
 
 for _, def in ipairs(AM.WORLD_BUFFS) do
@@ -182,7 +162,7 @@ table.insert(COLS, { key = "otherBuffs", label = "Other buffs", width = 170, min
 
 -- Equal values: closest to fully rested first, then level, then name
 local function TieBreak(a, b)
-	local ta, tb = RestTime(a) or math.huge, RestTime(b) or math.huge
+	local ta, tb = AM.RestTime(a) or math.huge, AM.RestTime(b) or math.huge
 	if ta ~= tb then return ta < tb end
 	if (a.char.level or 0) ~= (b.char.level or 0) then return (a.char.level or 0) > (b.char.level or 0) end
 	return (a.char.name or "") < (b.char.name or "")
@@ -222,23 +202,7 @@ local function FillRow(row, entry)
 	AM.FillNameCell(cells.name, c)
 	cells.level:SetText(c.level or "?")
 
-	if r.maxLevel or r.noData then
-		cells.xp:SetXP(0, 0, 0)
-		cells.xp.text:SetText(r.maxLevel and "Max level" or "No data")
-		cells.rested:SetText("|cff808080-|r")
-		cells.fullIn:SetText("|cff808080-|r")
-	else
-		cells.xp:SetXP(c.xp or 0, c.xpMax, r.rested)
-		cells.xp.text:SetFormattedText("%.0f%%", 100 * (c.xp or 0) / c.xpMax)
-		local pct = r.levelPct * 100
-		local color = r.full and "|cff20ff20" or (pct >= 100 and "|cff66ccff" or "|cffffffff")
-		cells.rested:SetText(string.format("%s%.0f%%|r |cff808080/ 150%%|r", color, pct))
-		if r.full then
-			cells.fullIn:SetText("|cff20ff20Fully rested|r")
-		else
-			cells.fullIn:SetText((r.resting and "|cffffffff" or "|cffff8040") .. AM.FormatDuration(r.timeToFull) .. "|r")
-		end
-	end
+	AM.FillRestCells(cells, c, r)
 
 	for _, def in ipairs(AM.WORLD_BUFFS) do
 		local cell, world = cells[def.key], entry.world[def.key]
